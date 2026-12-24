@@ -11,9 +11,12 @@ RcloneTray는 `rclone mount gcrypt: X:` 마운트를 Windows 알림 영역에서
 Electron, WebView2, Tauri 같은 추가 런타임이나 NuGet 패키지는 쓰지 않습니다.
 
 마운트가 정상인지, rclone이 파일을 업로드 중인지·대기 중인지, 이번 업로드 묶음이 몇 %까지
-왔는지를 트레이 아이콘과 마우스 설명, 상세 창에서 보여 줍니다.
+왔는지를 트레이 아이콘과 마우스 설명, 상세 창에서 보여 줍니다. 트레이 메뉴·마우스 설명·
+상태 창·알림·대화 상자·진단 로그 문장은 Windows 표시 언어를 따릅니다. 한국어 Windows에서는
+한국어, 그 밖의 표시 언어에서는 English를 씁니다. 설치 마법사에서는 English와 한국어를
+고를 수 있습니다.
 
-![샘플 업로드 42%를 표시한 RcloneTray 상태 창](docs/images/status-window.png)
+![샘플 업로드 42%를 표시한 RcloneTray 상태 창](docs/images/status-window-ko.png)
 
 *화면은 샘플 데이터로 캡처했습니다.*
 
@@ -26,7 +29,10 @@ Electron, WebView2, Tauri 같은 추가 런타임이나 NuGet 패키지는 쓰�
 - **전체 상태 창:** 트레이 아이콘을 두 번 클릭하면 진행 막대·퍼센트, 완료/전체 바이트,
   속도, 남은 시간, 활성 업로드 파일별 행, 마운트 정보, VFS 캐시 사용량, 오류를 실시간으로
   보여 주는 창이 열립니다.
-- **가볍고 권한 부담 없음:** 설치 프로그램은 2.19MB이며 관리자 권한 없이 현재 사용자용으로
+- **English·한국어 UI:** 메뉴·툴팁·상태·대화 상자·알림·로그 문장을 모두 번역했습니다.
+  시작할 때 Windows 표시 언어로 고르며, `RCLONETRAY_LANG=en` 또는 `ko`로 직접 바꿀 수
+  있습니다.
+- **가볍고 권한 부담 없음:** 설치 프로그램은 2.20MB이며 관리자 권한 없이 현재 사용자용으로
   설치됩니다. 기본 설치 위치는 `F:\Apps\RcloneTray`이고, PC에 설치된 .NET 10 Desktop
   런타임을 사용합니다.
 - **안전한 수명 주기:** rclone을 `KILL_ON_JOB_CLOSE`가 설정된 Windows 작업 개체에 넣어
@@ -51,15 +57,15 @@ Electron, WebView2, Tauri 같은 추가 런타임이나 NuGet 패키지는 쓰�
 최신판은 [GitHub Releases](https://github.com/ionaryu/rclone-tray/releases/latest)에서
 받을 수 있습니다.
 
-**v1.1.1** 파일:
+**v1.2.0** 파일:
 
 | 파일 | 주소 |
 |---|---|
-| 설치 프로그램 (2.19MB) | [RcloneTray-Setup-1.1.1-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe) |
-| SHA-256 체크섬 | [RcloneTray-Setup-1.1.1-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe.sha256) |
+| 설치 프로그램 (2.20MB) | [RcloneTray-Setup-1.2.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe) |
+| SHA-256 체크섬 | [RcloneTray-Setup-1.2.0-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe.sha256) |
 
 ```text
-9614fac4dec0ee5fd0d04391f2fb2d7ab9de5a10b705804b1615be0499414e2a
+59e4a69b72399afbb39a4074d94e5c0caa653dd111dd68e3a2fc7cc80cfd2d20
 ```
 
 - 이 설치 프로그램은 **프레임워크 종속** 방식입니다. 앱 파일 4개(약 0.4MB)만 담고 .NET
@@ -69,9 +75,12 @@ Electron, WebView2, Tauri 같은 추가 런타임이나 NuGet 패키지는 쓰�
   마법사에서 바꿀 수 있습니다. 시작 메뉴 바로 가기, 선택적 바탕 화면 바로 가기, 제거
   항목을 만들고, 제거할 때 이 앱이 등록한 `HKCU\...\Run` 값도 지웁니다. `F:\gdrive`의
   캐시와 로그는 남깁니다.
+- 설치 마법사 첫 화면에서 **English** 또는 **한국어**를 고릅니다. 고른 언어가 마법사
+  문구, 작업·실행 설명, 설치 전 안내(`BEFORE-INSTALL-en.txt` 또는 `BEFORE-INSTALL.txt`)에
+  적용됩니다. 앱 자체의 언어는 Windows 표시 언어를 따르며 설치 언어와는 별개입니다.
 - 설치가 끝나도 앱을 자동으로 실행하지 않습니다. 마지막 화면에서 **RcloneTray 실행**을
-  체크하면 설치 관리자가 자식 프로세스로 앱을 시작합니다. v1.1.1은 이 경우에도 WinGet의
-  `Links\rclone.exe` 기호 링크 대신 실제 패키지 실행 파일을 사용합니다.
+  체크하면 설치 관리자가 자식 프로세스로 앱을 시작합니다. 이 경우에도 RcloneTray는
+  WinGet의 `Links\rclone.exe` 기호 링크 대신 실제 패키지 실행 파일을 사용합니다.
 - 설치 프로그램은 **코드 서명이 없습니다.** Windows SmartScreen이 “알 수 없는 게시자”
   경고를 보여 줄 수 있으니, 위 SHA-256을 확인한 뒤 **추가 정보 → 실행**을 선택하세요.
 - 기존 RcloneTray가 실행 중이면 같은 폴더에 덮어쓰기 전에 트레이 메뉴에서 **종료**하세요.
@@ -111,7 +120,7 @@ RcloneTray는 **자기가 시작한 rclone 프로세스만** 제어합니다. �
 
 ## 트레이 표시와 메뉴
 
-![상태별 트레이 아이콘: 유휴, 동기화 중, 대기, 확인 필요, 재시도, 중지](docs/images/tray-icons.png)
+![상태별 트레이 아이콘: 유휴, 동기화 중, 대기, 확인 필요, 재시도, 중지](docs/images/tray-icons-ko.png)
 
 | 트레이 아이콘 | 뜻 |
 |---|---|
@@ -149,6 +158,10 @@ Windows 알림 아이콘 설명의 63자 제한 안에서 핵심만 보여 줍�
 - **로그 보기** — rclone 로그와 트레이 로그를 기본 편집기로 엽니다.
 - **Windows 시작 시 자동 실행** — 현재 사용자의 `HKCU` Run 값을 켜거나 끕니다.
 - **종료** — `core/quit`으로 rclone을 종료한 뒤 트레이 앱을 닫습니다.
+
+영문 UI에서는 **Start mount**, **Stop mount**, **Restart**, **Show status**,
+**Open X: drive**, **Open cache folder**, **View logs**, **Run at Windows startup**,
+**Exit**로 표시됩니다.
 
 아이콘을 두 번 클릭하면 이제 드라이브가 아니라 상태 창이 열립니다. 드라이브는 오른쪽
 클릭 메뉴나 상태 창의 **드라이브 열기** 버튼으로 엽니다.
@@ -226,6 +239,18 @@ mount gcrypt: X:
 트레이 로그는 2MiB를 넘으면 다음 시작 때 `.old`로 한 번 돌립니다. 경로나 설정 파일이
 없어도 앱이 죽지 않고 오류 상태로 남아 2·5·15·30·60초 간격으로 다시 시도합니다.
 
+### UI 언어
+
+앱은 시작할 때 `GetUserDefaultUILanguage`로 현재 사용자의 Windows 표시 언어를 읽습니다.
+한국어 표시 언어면 한국어, 다른 표시 언어면 English를 씁니다. 언어는 프로세스가 실행되는
+동안 유지되므로 Windows 표시 언어를 바꾼 뒤에는 RcloneTray를 다시 시작하세요. 실행 전에
+환경 변수 `RCLONETRAY_LANG=ko` 또는 `RCLONETRAY_LANG=en`을 지정하면 자동 선택을 바꿀 수
+있습니다. 설치 마법사의 언어 선택은 설치 화면에만 적용되며 설치된 앱 언어와는 별개입니다.
+
+선택한 언어는 트레이 메뉴, 마우스 설명, 상태 창, 알림, 오류 메시지, 진단 로그 문장까지
+앱이 보여 주는 모든 문구에 적용됩니다. 예를 들어 실제 rclone 실행 파일 경로는 한국어
+UI에서 `rclone 실행 파일:`로, 영문 UI에서 `rclone executable:`로 기록됩니다.
+
 ### rclone 실행 파일 찾기
 
 RcloneTray는 앱 옆, `PATH`, 현재 사용자의 WinGet Links 폴더 순서로 `rclone.exe`를
@@ -233,8 +258,8 @@ RcloneTray는 앱 옆, `PATH`, 현재 사용자의 WinGet Links 폴더 순서로
 실제 대상인 `WinGet\Packages\Rclone.Rclone_...\rclone.exe` 경로로 바꿉니다. 설치 마법사가
 띄운 자식 프로세스에서 WinGet 링크를 직접 시작하면 Win32 오류 448(“신뢰할 수 없는 탑재
 지점”)이 날 수 있기 때문입니다. 그 문맥에서 링크 해석까지 막히면 WinGet 패키지 폴더에서
-`rclone.exe`를 직접 찾습니다. 실제로 실행한 경로는 트레이 로그의 `rclone 실행 파일:` 줄에
-남습니다.
+`rclone.exe`를 직접 찾습니다. 실제로 실행한 경로는 트레이 로그의 `rclone 실행 파일:`
+(영문 UI에서는 `rclone executable:`) 줄에 남습니다.
 
 ## 수명 주기와 복구
 
@@ -283,7 +308,7 @@ rclone을 `--rc-no-auth`와 `127.0.0.1:5572`로 실행합니다. 앱은 루프�
    pwsh -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -SelfContained
    ```
 
-   출력 이름은 `dist\RcloneTray-Setup-1.1.1-win-x64-self-contained.exe`이며 크기는 35MB
+   출력 이름은 `dist\RcloneTray-Setup-1.2.0-win-x64-self-contained.exe`이며 크기는 35MB
    안팎입니다. GitHub 릴리스에는 프레임워크 종속 설치본만 첨부합니다.
 
 NuGet 패키지는 사용하지 않습니다. 대상 프레임워크는 `net10.0-windows`입니다. 내장
@@ -295,23 +320,24 @@ NuGet 패키지는 사용하지 않습니다. 대상 프레임워크는 `net10.0
 
 이 릴리스는 Windows 11 x64와 rclone v1.76.1에서 확인했습니다.
 
-- 게시한 실행 파일에서 추출한 내장 매니페스트가 XML로 읽히고 `mt.exe -validate_manifest`를
-  통과했습니다.
-- 설치본은 현재 사용자용으로 설치·제거되며 버전 1.1.1로 표시되고, 기존
-  `RcloneMountGcrypt` 작업(비활성 상태)과 다른 기존 마운트를 건드리지 않습니다.
-- 설치한 복사본이 `gcrypt:`를 `X:`에 마운트하고 RC 통계에 응답했으며, 강제 종료 뒤 rclone과
-  드라이브가 정리됐습니다.
-- 설치본을 Inno Setup `[Run]` 항목으로 띄운 경우 실제
-  `WinGet\Packages\...\rclone.exe` 경로를 사용해 448 오류 없이 마운트했습니다.
-- **사용자 클라우드가 아닌 격리된 로컬 테스트 리모트**에서 64MiB 파일 업로드를 대기 0% →
-  9 → 18 → 28 → 37 → 46 → 56 → 65 → 74 → 84 → 93% → 완료 후 업로드 없음으로 표시하는
-  것을 확인했습니다. 실제 트레이 컨텍스트에서도 설명과 상태 창이 함께 갱신되고 정상
-  종료됐습니다.
+- Windows 표시 언어가 한국어로 감지됐습니다. 문자열 목록 검사에서 두 언어의 문자열 속성
+  153개와 서식 메서드 74개를 모두 확인했고, English 출력에는 한글이 없습니다.
+- 게시한 실행 파일에서 추출한 내장 매니페스트가 XML로 읽히고
+  `mt.exe -validate_manifest`를 통과했습니다.
+- 설치본은 English와 한국어 선택을 넣어 컴파일했습니다. `/LANG=english`와
+  `/LANG=korean`으로 격리된 사용자 설치·제거를 실행해 앱 파일 4개가 게시본과 바이트까지
+  같은지 확인했고, 파일과 바로 가기, 제거 항목이 모두 정리됐습니다. 기존 실행 중이던
+  설치는 건드리지 않았습니다.
+- **사용자 클라우드가 아닌 격리된 로컬 테스트 리모트**에서 English와 한국어 트레이를
+  각각 실행해 16MiB를 기록했습니다. 툴팁과 상태 창이 업로드 없음 → 대기 0% → 동기화 중
+  37% → 74% → 완료 후 업로드 없음으로 바뀌었고, 메뉴·준비 알림·아이콘 상태가 선택한
+  언어로 표시됐으며 시험 소유 프로세스만 종료됐습니다.
 
 확인하지 않은 범위: 임의의 제3자 rclone 리모트, x64가 아닌 Windows, Windows 10 환경,
-한국어가 아닌 UI, 인증을 켠 RC, rclone이 다르게 보고하는 멀티파트 서버 측 복사 작업의
-업로드 진행률. 진행률은 공개 rclone RC 필드를 사용하므로, 화면이 예상과 다르면 사용 중인
-rclone 버전의 `vfs/queue`·`core/stats` 응답을 확인하세요.
+한국어가 아닌 Windows에서의 실제 설치(English는 이 한국어 Windows에서
+`RCLONETRAY_LANG=en`과 언어 ID 단위 검사로 확인), 인증을 켠 RC, rclone이 다르게 보고하는
+멀티파트 서버 측 복사 작업의 업로드 진행률. 진행률은 공개 rclone RC 필드를 사용하므로,
+화면이 예상과 다르면 사용 중인 rclone 버전의 `vfs/queue`·`core/stats` 응답을 확인하세요.
 
 ## 프로젝트 구성
 
@@ -335,11 +361,16 @@ src/RcloneTray/
   SafeJobHandle.cs              작업 개체 핸들 정리
   TrayOptions.cs                기본값과 설정 검증
   TrayLog.cs                    F: 진단 로그
+  Ui.cs                         Windows 표시 언어 선택과 직접 지정
+  UiStrings.cs                  두 언어 문자열 계약
+  EnglishUiStrings.cs           English 메뉴·툴팁·상태·알림·로그 문구
+  KoreanUiStrings.cs            한국어 메뉴·툴팁·상태·알림·로그 문구
   app.manifest                  asInvoker + 호환성 매니페스트
   Assets/RcloneTray.ico         앱·설치 프로그램 아이콘
 installer/
   RcloneTray.iss                Inno Setup 스크립트
-  BEFORE-INSTALL.txt            마법사에 표시하는 설치 전 확인 사항
+  BEFORE-INSTALL.txt            한국어 설치 전 확인 사항
+  BEFORE-INSTALL-en.txt         English 설치 전 확인 사항
 scripts/
   build-installer.ps1           릴리스 게시(기본 프레임워크 종속)·Inno Setup 컴파일·SHA-256
   generate-icon.py              아이콘 생성 스크립트

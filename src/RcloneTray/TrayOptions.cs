@@ -30,7 +30,7 @@ internal sealed class TrayOptions
         get
         {
             if (!IPEndPoint.TryParse(RcAddress, out var endpoint))
-                throw new InvalidOperationException($"제어 API 주소 형식이 올바르지 않습니다: {RcAddress}");
+                throw new InvalidOperationException(Ui.Strings.ErrorRcAddressFormat(RcAddress));
 
             var host = endpoint.AddressFamily == AddressFamily.InterNetworkV6
                 ? $"[{endpoint.Address}]"
@@ -41,14 +41,15 @@ internal sealed class TrayOptions
 
     public void Validate()
     {
+        var text = Ui.Strings;
         if (string.IsNullOrWhiteSpace(RcloneExecutable))
-            throw new ArgumentException("RcloneExecutable 값이 비어 있습니다.", nameof(RcloneExecutable));
+            throw new ArgumentException(text.ErrorOptionEmpty(nameof(RcloneExecutable)), nameof(RcloneExecutable));
         if (string.IsNullOrWhiteSpace(Remote) || !Remote.EndsWith(':'))
-            throw new ArgumentException("Remote는 'gcrypt:'처럼 콜론으로 끝나야 합니다.", nameof(Remote));
+            throw new ArgumentException(text.ErrorRemoteFormat, nameof(Remote));
         if (MountPoint.Length != 2 || !char.IsAsciiLetter(MountPoint[0]) || MountPoint[1] != ':')
-            throw new ArgumentException("MountPoint는 'X:' 형식의 드라이브 문자여야 합니다.", nameof(MountPoint));
+            throw new ArgumentException(text.ErrorMountPointFormat, nameof(MountPoint));
         if (!Path.IsPathFullyQualified(ConfigFile))
-            throw new ArgumentException("ConfigFile은 전체 경로여야 합니다.", nameof(ConfigFile));
+            throw new ArgumentException(text.ErrorConfigFullPath, nameof(ConfigFile));
 
         EnsureStoragePath(CacheDir, nameof(CacheDir), isDirectory: true);
         EnsureStoragePath(LogFile, nameof(LogFile), isDirectory: false);
@@ -61,9 +62,7 @@ internal sealed class TrayOptions
             endpoint.Port is <= 0 or > 65535 ||
             !IPAddress.IsLoopback(endpoint.Address))
         {
-            throw new ArgumentException(
-                "RcAddress는 127.0.0.1:5572 같은 로컬 루프백 주소여야 합니다. 인증 없는 RC를 외부에 열지 마세요.",
-                nameof(RcAddress));
+            throw new ArgumentException(text.ErrorRcAddressLoopback, nameof(RcAddress));
         }
 
         RequireText(VfsCacheMode, nameof(VfsCacheMode));
@@ -76,20 +75,21 @@ internal sealed class TrayOptions
     private static void RequireText(string value, string name)
     {
         if (string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException($"{name} 값이 비어 있습니다.", name);
+            throw new ArgumentException(Ui.Strings.ErrorOptionEmpty(name), name);
     }
 
     private static void EnsureStoragePath(string path, string name, bool isDirectory)
     {
+        var text = Ui.Strings;
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
-            throw new ArgumentException($"{name}은(는) 전체 경로여야 합니다.", name);
+            throw new ArgumentException(text.ErrorStorageFullPath(name), name);
         if (IsOnCDrive(path))
-            throw new ArgumentException($"{name}은(는) C: 드라이브를 사용할 수 없습니다. F: 드라이브 경로를 지정하세요.", name);
+            throw new ArgumentException(text.ErrorStorageOnCDrive(name), name);
 
         if (isDirectory)
         {
             if (File.Exists(path))
-                throw new ArgumentException($"{name} 경로에 파일이 있습니다: {path}", name);
+                throw new ArgumentException(text.ErrorStoragePathIsFile(name, path), name);
             return;
         }
 
@@ -102,11 +102,11 @@ internal sealed class TrayOptions
                 root?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new ArgumentException($"{name}은(는) 파일 경로여야 합니다: {path}", name);
+            throw new ArgumentException(text.ErrorStorageMustBeFile(name, path), name);
         }
 
         if (Directory.Exists(path))
-            throw new ArgumentException($"{name} 경로가 폴더로 존재합니다: {path}", name);
+            throw new ArgumentException(text.ErrorStoragePathIsDirectory(name, path), name);
     }
 
     private static bool IsOnCDrive(string path)
@@ -122,7 +122,7 @@ internal sealed class TrayOptions
         var a = Path.GetFullPath(first).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var b = Path.GetFullPath(second).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"{secondName} 경로가 다른 저장 경로와 겹칩니다: {second}", secondName);
+            throw new ArgumentException(Ui.Strings.ErrorStoragePathsOverlap(secondName, second), secondName);
     }
 
     private static string GetDefaultConfigPath()

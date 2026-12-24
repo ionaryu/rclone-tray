@@ -9,6 +9,8 @@ namespace RcloneTray;
 /// </summary>
 internal sealed class RcloneMountService
 {
+    private static UiStrings T => Ui.Strings;
+
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RcRequestTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan StartupGrace = TimeSpan.FromSeconds(1);
@@ -74,7 +76,7 @@ internal sealed class RcloneMountService
             if (_process is not null)
                 return;
 
-            _log.Info("마운트 시작 요청을 처리합니다.");
+            _log.Info(T.LogStartingMountRequest);
             TryLaunchOrScheduleRestartCore();
         }
         finally
@@ -97,14 +99,14 @@ internal sealed class RcloneMountService
 
             if (_process is not null)
             {
-                _log.Info("사용자 요청으로 마운트를 중지합니다.");
-                PublishStatus(CreateStatus(MountPhase.Stopping, "중지하는 중", "마운트를 안전하게 해제하는 중입니다."));
+                _log.Info(T.LogStoppingForUser);
+                PublishStatus(CreateStatus(MountPhase.Stopping, T.StatusStoppingSummary, T.StatusStoppingDetail));
                 await StopOwnedProcessCoreAsync().ConfigureAwait(false);
             }
 
             ResetMountRuntimeState();
             PublishStatus(CreateStoppedStatus());
-            _log.Info("마운트가 중지되었습니다.");
+            _log.Info(T.LogMountStopped);
         }
         finally
         {
@@ -126,8 +128,8 @@ internal sealed class RcloneMountService
 
             if (_process is not null)
             {
-                _log.Info("사용자 요청으로 마운트를 다시 시작합니다.");
-                PublishStatus(CreateStatus(MountPhase.Stopping, "다시 시작하는 중", "기존 마운트를 해제하고 있습니다."));
+                _log.Info(T.LogRestartingForUser);
+                PublishStatus(CreateStatus(MountPhase.Stopping, T.StatusRestartingSummary, T.StatusRestartingDetail));
                 await StopOwnedProcessCoreAsync().ConfigureAwait(false);
             }
 
@@ -156,17 +158,20 @@ internal sealed class RcloneMountService
         {
             if (_process is not null)
             {
-                _log.Info("트레이 앱 종료를 시작합니다. 마운트를 안전하게 해제합니다.");
-                PublishStatus(CreateStatus(MountPhase.Stopping, "종료하는 중", "마운트를 안전하게 해제하고 있습니다."));
+                _log.Info(T.LogShutdownStarting);
+                PublishStatus(CreateStatus(
+                    MountPhase.Stopping,
+                    T.StatusShuttingDownSummary,
+                    T.StatusShuttingDownDetail));
                 await StopOwnedProcessCoreAsync().ConfigureAwait(false);
             }
 
             ResetMountRuntimeState();
-            _log.Info("rclone 정리를 마쳤습니다.");
+            _log.Info(T.LogRcloneCleanupFinished);
         }
         catch (Exception ex)
         {
-            _log.Error("rclone 종료 처리 중 오류가 발생했습니다.", ex);
+            _log.Error(T.LogShutdownError, ex);
         }
         finally
         {
@@ -176,7 +181,7 @@ internal sealed class RcloneMountService
             }
             catch (Exception ex)
             {
-                _log.Error("rclone 최종 정리 중 오류가 발생했습니다.", ex);
+                _log.Error(T.LogFinalCleanupError, ex);
             }
 
             _gate.Release();
@@ -192,7 +197,7 @@ internal sealed class RcloneMountService
         }
         catch (Exception ex)
         {
-            _log.Error("모니터링 작업을 종료하는 중 오류가 발생했습니다.", ex);
+            _log.Error(T.LogMonitorShutdownError, ex);
         }
 
         // The monitor loop owns and disposes the PeriodicTimer in its finally
@@ -227,7 +232,7 @@ internal sealed class RcloneMountService
                 }
                 catch (Exception ex)
                 {
-                    _log.Error("rclone 상태를 확인하는 중 처리되지 않은 오류가 발생했습니다.", ex);
+                    _log.Error(T.LogMonitorUnexpectedError, ex);
                 }
             }
         }
@@ -251,7 +256,7 @@ internal sealed class RcloneMountService
             if (_nextRestartAt is { } retryAt && now >= retryAt)
             {
                 _nextRestartAt = null;
-                _log.Info($"예약된 자동 재시도를 시작합니다 ({_restartAttempt}번째).");
+                _log.Info(T.LogScheduledRetryStart(_restartAttempt));
                 TryLaunchOrScheduleRestartCore();
             }
             return;
@@ -264,18 +269,18 @@ internal sealed class RcloneMountService
         }
         catch (Exception ex)
         {
-            _log.Warn($"rclone 프로세스 상태를 확인하지 못했습니다: {ex.Message}");
-            AbortAndScheduleRestartCore("rclone 프로세스 상태를 확인하지 못했습니다.");
+            _log.Warn(T.LogProcessStateCheckFailed(ex.Message));
+            AbortAndScheduleRestartCore(T.ReasonProcessStatusUnknown);
             return;
         }
 
         if (hasExited)
         {
             var exitCode = TryGetExitCode(_process);
-            _log.Warn($"rclone 프로세스가 종료되었습니다. 종료 코드={exitCode}");
+            _log.Warn(T.LogProcessExited(exitCode));
             CloseOwnedProcess(terminate: false);
             ResetMountRuntimeState();
-            ScheduleRestartCore($"rclone이 예기치 않게 종료되었습니다 (종료 코드 {exitCode}).");
+            ScheduleRestartCore(T.ReasonProcessExited(exitCode));
             return;
         }
 
@@ -289,7 +294,7 @@ internal sealed class RcloneMountService
             // reported by vfs/stats, which also returns the cache counters.
             var stats = await _rc.GetVfsStatsAsync(_options.Remote, cancellationToken).ConfigureAwait(false);
             if (stats is null)
-                throw new RcloneRcException("rclone 제어 API의 VFS 통계 응답이 비어 있습니다.");
+                throw new RcloneRcException(T.ErrorVfsStatsResponseEmpty);
 
             _consecutiveRcFailures = 0;
 
@@ -321,12 +326,12 @@ internal sealed class RcloneMountService
             if (firstObservation)
             {
                 PublishStatus(CreateMountedStatus());
-                PublishNotice("RcloneTray", $"{_options.MountPoint} 드라이브가 준비되었습니다.");
+                PublishNotice("RcloneTray", T.NoticeMountReady(_options.MountPoint));
             }
             else if (wasDegraded)
             {
                 PublishStatus(CreateMountedStatus());
-                PublishNotice("RcloneTray", "마운트가 다시 정상 상태가 되었습니다.");
+                PublishNotice("RcloneTray", T.NoticeMountRecovered);
             }
             else
             {
@@ -338,7 +343,7 @@ internal sealed class RcloneMountService
                 now - stableSince >= StableResetDelay)
             {
                 _restartAttempt = 0;
-                _log.Info("마운트가 안정 상태에 도달해 자동 재시도 횟수를 초기화했습니다.");
+                _log.Info(T.LogRetryCounterReset);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -348,25 +353,25 @@ internal sealed class RcloneMountService
         catch (Exception ex)
         {
             _consecutiveRcFailures++;
-            _log.Warn($"rclone 제어 API 상태 확인 실패 ({_consecutiveRcFailures}회 연속): {ex.Message}");
+            _log.Warn(T.LogRcCheckFailed(_consecutiveRcFailures, ex.Message));
 
             if (!_mountObserved)
             {
                 if (now - _processStartedAt >= StartupTimeout)
-                    AbortAndScheduleRestartCore("제한 시간 안에 rclone 마운트가 준비되지 않았습니다.");
+                    AbortAndScheduleRestartCore(T.ReasonMountStartupTimeout);
                 return;
             }
 
             if (_consecutiveRcFailures >= FatalRcFailures)
             {
-                AbortAndScheduleRestartCore("rclone 제어 API에 계속 응답하지 않습니다.");
+                AbortAndScheduleRestartCore(T.ReasonRcUnresponsive);
             }
             else if (_consecutiveRcFailures >= DegradedRcFailures && _status.Phase != MountPhase.Degraded)
             {
                 PublishStatus(CreateStatus(
                     MountPhase.Degraded,
-                    "제어 API 응답 없음",
-                    "rclone 제어 API에 연결할 수 없습니다. 자동으로 복구를 확인하는 중입니다."));
+                    T.StatusDegradedRcSummary,
+                    T.StatusDegradedRcDetail));
             }
         }
     }
@@ -383,13 +388,13 @@ internal sealed class RcloneMountService
         {
             var queue = await _rc.GetVfsQueueAsync(_options.Remote, cancellationToken).ConfigureAwait(false);
             if (queue is null)
-                throw new RcloneRcException("rclone 제어 API의 VFS 업로드 큐 응답이 비어 있습니다.");
+                throw new RcloneRcException(T.ErrorVfsQueueResponseEmpty);
 
             queueItems = queue.Queue ?? new List<VfsQueueItem>();
             if (_vfsQueueWarningActive)
             {
                 _vfsQueueWarningActive = false;
-                _log.Info("VFS 업로드 큐 통계를 다시 받고 있습니다.");
+                _log.Info(T.LogQueueStatsRecovered);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -401,7 +406,7 @@ internal sealed class RcloneMountService
             if (!_vfsQueueWarningActive)
             {
                 _vfsQueueWarningActive = true;
-                _log.Warn("VFS 업로드 큐 통계를 가져오지 못했습니다. 개수만 표시합니다: " + ex.Message);
+                _log.Warn(T.LogQueueStatsFailed(ex.Message));
             }
         }
 
@@ -409,12 +414,12 @@ internal sealed class RcloneMountService
         {
             coreStats = await _rc.GetCoreStatsAsync(cancellationToken).ConfigureAwait(false);
             if (coreStats is null)
-                throw new RcloneRcException("rclone 제어 API의 전송 통계 응답이 비어 있습니다.");
+                throw new RcloneRcException(T.ErrorTransferStatsResponseEmpty);
 
             if (_coreStatsWarningActive)
             {
                 _coreStatsWarningActive = false;
-                _log.Info("전송 통계를 다시 받고 있습니다.");
+                _log.Info(T.LogTransferStatsRecovered);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -426,7 +431,7 @@ internal sealed class RcloneMountService
             if (!_coreStatsWarningActive)
             {
                 _coreStatsWarningActive = true;
-                _log.Warn("전송 통계를 가져오지 못했습니다. 진행률 계산을 잠시 멈춥니다: " + ex.Message);
+                _log.Warn(T.LogTransferStatsFailed(ex.Message));
             }
         }
 
@@ -443,20 +448,20 @@ internal sealed class RcloneMountService
         if (!_mountObserved)
         {
             if (now - _processStartedAt >= StartupTimeout)
-                AbortAndScheduleRestartCore("제한 시간 안에 rclone 마운트 드라이브가 준비되지 않았습니다.");
+                AbortAndScheduleRestartCore(T.ReasonDriveStartupTimeout);
             return;
         }
 
         if (_consecutiveMountMisses >= MountMissTolerance)
         {
-            AbortAndScheduleRestartCore("마운트 드라이브에 접근할 수 없게 되었습니다.");
+            AbortAndScheduleRestartCore(T.ReasonMountInaccessible);
             return;
         }
 
         PublishStatus(CreateStatus(
             MountPhase.Degraded,
-            "마운트 확인 중",
-            $"{_options.MountPoint} 드라이브에 접근할 수 없습니다. 잠시 후 다시 확인합니다."));
+            T.StatusDegradedMountSummary,
+            T.StatusDegradedMountDetail(_options.MountPoint)));
     }
 
     private void TryLaunchOrScheduleRestartCore()
@@ -467,18 +472,18 @@ internal sealed class RcloneMountService
         }
         catch (Exception ex)
         {
-            _log.Error("rclone 마운트를 시작하지 못했습니다.", ex);
+            _log.Error(T.LogLaunchFailed, ex);
             try
             {
                 CloseOwnedProcess(terminate: true);
             }
             catch (Exception cleanupException)
             {
-                _log.Warn("시작 실패 후 rclone 정리 중 오류: " + cleanupException.Message);
+                _log.Warn(T.LogCleanupAfterLaunchFailed(cleanupException.Message));
             }
 
             ResetMountRuntimeState();
-            ScheduleRestartCore("rclone을 시작하지 못했습니다: " + CompactMessage(ex.Message));
+            ScheduleRestartCore(T.ReasonLaunchFailed(CompactMessage(ex.Message)));
         }
     }
 
@@ -492,13 +497,13 @@ internal sealed class RcloneMountService
         if (!File.Exists(_options.ConfigFile))
         {
             throw new FileNotFoundException(
-                $"rclone 설정 파일을 찾을 수 없습니다: {_options.ConfigFile}",
+                T.ErrorRcloneConfigNotFound(_options.ConfigFile),
                 _options.ConfigFile);
         }
 
         Directory.CreateDirectory(_options.CacheDir);
         var logDirectory = Path.GetDirectoryName(Path.GetFullPath(_options.LogFile))
-            ?? throw new InvalidOperationException($"rclone 로그 폴더를 확인할 수 없습니다: {_options.LogFile}");
+            ?? throw new InvalidOperationException(T.ErrorRcloneLogDirectory(_options.LogFile));
         Directory.CreateDirectory(logDirectory);
         var childTempDirectory = Path.Combine(_options.CacheDir, "temp");
         Directory.CreateDirectory(childTempDirectory);
@@ -521,8 +526,8 @@ internal sealed class RcloneMountService
 
         // No stdout/stderr/stdin redirection: rclone writes --log-file itself,
         // so there are no pipes that could fill or extra buffers to hold.
-        _log.Info("rclone 실행 파일: " + rclonePath);
-        _log.Info("rclone 실행: " + RcloneCommandBuilder.FormatForLog(arguments));
+        _log.Info(T.LogRcloneExecutable(rclonePath));
+        _log.Info(T.LogRcloneCommand(RcloneCommandBuilder.FormatForLog(arguments)));
 
         Process? process = null;
         SafeJobHandle? job = null;
@@ -531,7 +536,7 @@ internal sealed class RcloneMountService
             job = NativeMethods.CreateKillOnCloseJob();
             process = new Process { StartInfo = startInfo };
             if (!process.Start())
-                throw new InvalidOperationException("rclone 프로세스를 시작하지 못했습니다.");
+                throw new InvalidOperationException(T.ErrorRcloneProcessStart);
 
             NativeMethods.AssignProcessToKillOnCloseJob(job, process);
 
@@ -541,8 +546,11 @@ internal sealed class RcloneMountService
             job = null;
 
             _processStartedAt = DateTimeOffset.Now;
-            _log.Info($"rclone 프로세스를 시작했습니다. PID={_process.Id}");
-            PublishStatus(CreateStatus(MountPhase.Starting, "시작 중", "rclone 마운트를 준비하는 중입니다."));
+            _log.Info(T.LogRcloneStarted(_process.Id));
+            PublishStatus(CreateStatus(
+                MountPhase.Starting,
+                T.StatusStartingSummary,
+                T.StatusStartingDetail));
         }
         catch
         {
@@ -561,7 +569,7 @@ internal sealed class RcloneMountService
 
     private void AbortAndScheduleRestartCore(string reason)
     {
-        _log.Warn("rclone 마운트를 다시 시작합니다: " + reason);
+        _log.Warn(T.LogRestartingMount(reason));
         CloseOwnedProcess(terminate: true);
         ResetMountRuntimeState();
         ScheduleRestartCore(reason);
@@ -587,10 +595,10 @@ internal sealed class RcloneMountService
         _nextRestartAt = retryAt;
         PublishStatus(new ServiceStatus(
             MountPhase.Faulted,
-            $"{delaySeconds}초 후 재시도",
-            $"{reason} {delaySeconds}초 후 자동으로 다시 시도합니다.",
+            T.StatusRetrySummary(delaySeconds),
+            T.StatusRetryDetail(reason, delaySeconds),
             NextRetryAt: retryAt));
-        _log.Warn($"자동 재시도를 예약했습니다: {delaySeconds}초 후 ({_restartAttempt}번째). 이유: {reason}");
+        _log.Warn(T.LogRetryScheduled(delaySeconds, _restartAttempt, reason));
 
         if (now < _nextFailureNoticeAt)
             return;
@@ -598,7 +606,7 @@ internal sealed class RcloneMountService
         _nextFailureNoticeAt = now.Add(FailureNoticeCooldown);
         PublishNotice(
             "RcloneTray",
-            $"{CompactMessage(reason, 170)}\n{delaySeconds}초 후 자동으로 다시 시도합니다.",
+            T.NoticeRetry(CompactMessage(reason, 170), delaySeconds),
             isError: true);
     }
 
@@ -619,17 +627,17 @@ internal sealed class RcloneMountService
                 // Such mounts are absent from mount/listmounts, so
                 // mount/unmount returns "mount not found". core/quit shuts the
                 // RC server down and exits rclone, which releases the drive.
-                _log.Info("rclone에 종료를 요청합니다. (core/quit)");
+                _log.Info(T.LogQuitRequested);
                 await _rc.QuitAsync(CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                _log.Warn("rclone 종료 요청에 실패했습니다: " + ex.Message);
+                _log.Warn(T.LogQuitFailed(ex.Message));
             }
 
             var exited = await WaitForExitAsync(process, QuitExitTimeout).ConfigureAwait(false);
             if (!exited)
-                _log.Warn("rclone이 제한 시간 안에 종료되지 않아 작업 개체를 종료합니다.");
+                _log.Warn(T.LogQuitTimedOut);
         }
 
         CloseOwnedProcess(terminate: true);
@@ -668,11 +676,11 @@ internal sealed class RcloneMountService
                 {
                     terminated = NativeMethods.TryTerminateJob(job, out var errorCode);
                     if (!terminated)
-                        _log.Warn($"rclone 작업 개체를 종료하지 못했습니다. Win32 오류={errorCode}");
+                        _log.Warn(T.LogJobTerminateFailed(errorCode));
                 }
                 catch (Exception ex)
                 {
-                    _log.Warn("rclone 작업 개체를 종료하는 중 오류: " + ex.Message);
+                    _log.Warn(T.LogJobTerminateError(ex.Message));
                 }
             }
 
@@ -685,7 +693,7 @@ internal sealed class RcloneMountService
                 }
                 catch (Exception ex)
                 {
-                    _log.Warn("rclone 프로세스를 강제 종료하는 중 오류: " + ex.Message);
+                    _log.Warn(T.LogKillProcessError(ex.Message));
                 }
             }
 
@@ -697,7 +705,7 @@ internal sealed class RcloneMountService
                 }
                 catch (Exception ex)
                 {
-                    _log.Warn("rclone 종료를 기다리는 중 오류: " + ex.Message);
+                    _log.Warn(T.LogWaitForExitError(ex.Message));
                 }
 
                 try
@@ -706,7 +714,7 @@ internal sealed class RcloneMountService
                 }
                 catch (Exception ex)
                 {
-                    _log.Warn("rclone 프로세스 개체를 정리하는 중 오류: " + ex.Message);
+                    _log.Warn(T.LogDisposeProcessError(ex.Message));
                 }
             }
         }
@@ -718,7 +726,7 @@ internal sealed class RcloneMountService
             }
             catch (Exception ex)
             {
-                _log.Warn("작업 개체를 정리하는 중 오류: " + ex.Message);
+                _log.Warn(T.LogDisposeJobError(ex.Message));
             }
         }
     }
@@ -771,8 +779,8 @@ internal sealed class RcloneMountService
     private ServiceStatus CreateMountedStatus() =>
         CreateStatus(
             MountPhase.Mounted,
-            "마운트됨",
-            $"{_options.MountPoint} 드라이브를 사용할 수 있습니다.",
+            T.StatusMountedSummary,
+            T.StatusMountedDetail(_options.MountPoint),
             sync: _syncProgress);
 
     private ServiceStatus CreateStatus(
@@ -792,7 +800,7 @@ internal sealed class RcloneMountService
             sync);
 
     private static ServiceStatus CreateStoppedStatus() =>
-        new(MountPhase.Stopped, "중지됨", "마운트가 중지되어 있습니다.");
+        new(MountPhase.Stopped, T.StatusStoppedSummary, T.StatusStoppedDetail);
 
     private string GetMountRoot() => _options.MountPoint.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
 
@@ -832,7 +840,7 @@ internal sealed class RcloneMountService
         }
         catch (Exception ex)
         {
-            _log.Error("상태 변경 알림을 처리하는 중 오류가 발생했습니다.", ex);
+            _log.Error(T.LogStatusHandlerError, ex);
         }
     }
 
@@ -848,7 +856,7 @@ internal sealed class RcloneMountService
         }
         catch (Exception ex)
         {
-            _log.Error("알림을 처리하는 중 오류가 발생했습니다.", ex);
+            _log.Error(T.LogNoticeHandlerError, ex);
         }
     }
 }

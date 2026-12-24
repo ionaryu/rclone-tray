@@ -10,6 +10,8 @@ namespace RcloneTray;
 /// </summary>
 internal sealed class StatusForm : Form
 {
+    private static UiStrings T => Ui.Strings;
+
     private static readonly Color Ink = Color.FromArgb(32, 43, 58);
     private static readonly Color Muted = Color.FromArgb(92, 106, 124);
     private static readonly Color Accent = Color.FromArgb(19, 105, 207);
@@ -60,10 +62,10 @@ internal sealed class StatusForm : Form
         _openCache = openCache;
         _openLogs = openLogs;
 
-        Text = "RcloneTray 상태";
+        Text = T.StatusWindowTitle;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
-        Font = new Font("Malgun Gothic", 9.5F, FontStyle.Regular, GraphicsUnit.Point);
+        Font = new Font(T.UiFontFamily, 9.5F, FontStyle.Regular, GraphicsUnit.Point);
         ClientSize = new Size(820, 690);
         MinimumSize = new Size(740, 610);
         StartPosition = FormStartPosition.CenterScreen;
@@ -101,7 +103,7 @@ internal sealed class StatusForm : Form
         };
         root.Controls.Add(_problemLabel, 0, 3);
 
-        root.Controls.Add(MakeSectionTitle("활성 업로드"), 0, 4);
+        root.Controls.Add(MakeSectionTitle(T.SectionActiveUploads), 0, 4);
 
         _transferHost = new Panel
         {
@@ -124,19 +126,19 @@ internal sealed class StatusForm : Form
             BackColor = Color.White,
             ForeColor = Ink,
             ShowItemToolTips = true,
-            AccessibleName = "활성 업로드 목록"
+            AccessibleName = T.AccessibleActiveUploads
         };
-        _transfers.Columns.Add("파일", 360, HorizontalAlignment.Left);
-        _transfers.Columns.Add("진행률", 76, HorizontalAlignment.Right);
-        _transfers.Columns.Add("전송량", 158, HorizontalAlignment.Right);
-        _transfers.Columns.Add("속도", 112, HorizontalAlignment.Right);
+        _transfers.Columns.Add(T.ColumnFile, 360, HorizontalAlignment.Left);
+        _transfers.Columns.Add(T.ColumnProgress, 76, HorizontalAlignment.Right);
+        _transfers.Columns.Add(T.ColumnTransferred, 158, HorizontalAlignment.Right);
+        _transfers.Columns.Add(T.ColumnSpeed, 112, HorizontalAlignment.Right);
         _noTransfers = new Label
         {
             Dock = DockStyle.Fill,
             BackColor = Color.White,
             ForeColor = Muted,
             TextAlign = ContentAlignment.MiddleCenter,
-            Text = "활성 업로드가 없습니다."
+            Text = T.NoActiveUploads
         };
         _transferHost.Controls.Add(_transfers);
         _transferHost.Controls.Add(_noTransfers);
@@ -166,9 +168,9 @@ internal sealed class StatusForm : Form
         }
         else if (mounted)
         {
-            _syncHeadline.Text = "마운트됨";
+            _syncHeadline.Text = T.StatusMountedSummary;
             _syncPercent.Text = string.Empty;
-            _syncDetail.Text = "동기화 정보를 준비하는 중입니다.";
+            _syncDetail.Text = T.PreparingSyncInfo;
             _syncBar.Value = 0;
             ResetSyncLabels();
         }
@@ -176,15 +178,15 @@ internal sealed class StatusForm : Form
         {
             _syncHeadline.Text = status.Phase switch
             {
-                MountPhase.Degraded => "마운트 확인 필요",
-                MountPhase.Faulted => "자동 재시도 대기",
-                MountPhase.Stopped => "마운트 중지됨",
-                MountPhase.Starting => "마운트 시작 중",
-                MountPhase.Stopping => "마운트 중지 중",
+                MountPhase.Degraded => T.PhaseDegradedHeadline,
+                MountPhase.Faulted => T.PhaseFaultedHeadline,
+                MountPhase.Stopped => T.PhaseStoppedHeadline,
+                MountPhase.Starting => T.PhaseStartingHeadline,
+                MountPhase.Stopping => T.PhaseStoppingHeadline,
                 _ => status.Summary
             };
             _syncPercent.Text = status.NextRetryAt is { } retry
-                ? $"{Math.Max(0, (int)Math.Ceiling((retry - DateTimeOffset.Now).TotalSeconds))}초 후"
+                ? T.RetryCountdown(Math.Max(0, (int)Math.Ceiling((retry - DateTimeOffset.Now).TotalSeconds)))
                 : string.Empty;
             _syncDetail.Text = status.Detail;
             _syncBar.Value = 0;
@@ -192,18 +194,18 @@ internal sealed class StatusForm : Form
         }
 
         _mountValue.Text = status.Summary;
-        _processValue.Text = status.ProcessId is int processId ? $"PID {processId}" : "실행 중 아님";
+        _processValue.Text = status.ProcessId is int processId ? $"PID {processId}" : T.ProcessNotRunning;
         _mountedSinceValue.Text = FormatTimestamp(status.MountedSince);
         _cacheValue.Text = cache is null
             ? "—"
             : $"{StatusPresentation.FormatBytes(cache.BytesUsed)} / {_options.VfsCacheMaxSize}";
         _cacheFilesValue.Text = cache is null
             ? "—"
-            : $"{cache.Files}개 · 오류 {cache.ErroredFiles}개" + (cache.OutOfSpace ? " · 공간 부족" : string.Empty);
+            : T.CacheFilesSummary(cache.Files, cache.ErroredFiles, cache.OutOfSpace);
         _rcValue.Text = $"http://{_options.RcAddress}/";
         _nextRetryValue.Text = status.NextRetryAt is { } nextRetry
-            ? $"{Math.Max(0, (int)Math.Ceiling((nextRetry - DateTimeOffset.Now).TotalSeconds))}초 후"
-            : "없음";
+            ? T.RetryCountdown(Math.Max(0, (int)Math.Ceiling((nextRetry - DateTimeOffset.Now).TotalSeconds)))
+            : T.NoneValue;
 
         ApplyProblems(status, sync, cache);
         ApplyTransfers(status, sync);
@@ -218,10 +220,10 @@ internal sealed class StatusForm : Form
         switch (sync.Phase)
         {
             case SyncPhase.Uploading:
-                _syncHeadline.Text = "동기화 중";
-                _syncPercent.Text = sync.Percent is int uploadingPercent ? $"{uploadingPercent}%" : "계산 중";
-                _modeValue.Text = "동기화 중 (업로드 중)";
-                _percentValue.Text = sync.Percent is int p1 ? $"{p1}%" : "계산 중";
+                _syncHeadline.Text = T.SyncUploadingHeadline;
+                _syncPercent.Text = sync.Percent is int uploadingPercent ? $"{uploadingPercent}%" : T.Calculating;
+                _modeValue.Text = T.SyncUploadingMode;
+                _percentValue.Text = sync.Percent is int p1 ? $"{p1}%" : T.Calculating;
                 _amountValue.Text = sync.TotalBytes > 0
                     ? $"{StatusPresentation.FormatBytes(sync.BytesDone)} / {StatusPresentation.FormatBytes(sync.TotalBytes)}"
                     : "—";
@@ -230,16 +232,16 @@ internal sealed class StatusForm : Form
                     : "—";
                 _etaValue.Text = sync.Eta is { } eta
                     ? StatusPresentation.FormatDuration(eta)
-                    : sync.BytesPerSecond > 0 ? "계산 중" : "—";
-                _filesValue.Text = $"{sync.ActiveFiles}개 전송 중 · {sync.QueuedFiles}개 대기";
+                    : sync.BytesPerSecond > 0 ? T.Calculating : "—";
+                _filesValue.Text = T.UploadQueueSummary(sync.ActiveFiles, sync.QueuedFiles);
                 _syncBar.Value = Math.Clamp(sync.Percent ?? 0, 0, 100);
                 break;
 
             case SyncPhase.Waiting:
-                _syncHeadline.Text = "동기화 대기 중";
-                _syncPercent.Text = sync.Percent is int waitingPercent ? $"{waitingPercent}%" : "대기 중";
-                _modeValue.Text = "동기화 대기 중";
-                _percentValue.Text = sync.Percent is int p2 ? $"{p2}%" : "계산 중";
+                _syncHeadline.Text = T.SyncWaitingHeadline;
+                _syncPercent.Text = sync.Percent is int waitingPercent ? $"{waitingPercent}%" : T.SyncWaitingPercentFallback;
+                _modeValue.Text = T.SyncWaitingMode;
+                _percentValue.Text = sync.Percent is int p2 ? $"{p2}%" : T.Calculating;
                 _amountValue.Text = sync.TotalBytes > 0
                     ? $"{StatusPresentation.FormatBytes(sync.BytesDone)} / {StatusPresentation.FormatBytes(sync.TotalBytes)}"
                     : "—";
@@ -249,20 +251,20 @@ internal sealed class StatusForm : Form
                 _etaValue.Text = sync.Eta is { } waitingEta
                     ? StatusPresentation.FormatDuration(waitingEta)
                     : "—";
-                _filesValue.Text = $"{sync.ActiveFiles}개 전송 중 · {sync.QueuedFiles}개 대기";
+                _filesValue.Text = T.UploadQueueSummary(sync.ActiveFiles, sync.QueuedFiles);
                 _syncBar.Value = Math.Clamp(sync.Percent ?? 0, 0, 100);
                 break;
 
             default:
-                _syncHeadline.Text = "업로드 없음";
-                _syncPercent.Text = "대기 없음";
+                _syncHeadline.Text = T.SyncNoUploadsHeadline;
+                _syncPercent.Text = T.SyncNothingWaiting;
                 _syncBar.Value = 0;
-                _modeValue.Text = "업로드 없음";
+                _modeValue.Text = T.SyncNoUploadsHeadline;
                 _percentValue.Text = "—";
                 _amountValue.Text = "—";
                 _speedValue.Text = "—";
                 _etaValue.Text = "—";
-                _filesValue.Text = "없음";
+                _filesValue.Text = T.NoneValue;
                 break;
         }
 
@@ -287,15 +289,15 @@ internal sealed class StatusForm : Form
     {
         var problems = new List<string>();
         if (sync?.RetryError == true)
-            problems.Add("rclone가 재시도 중입니다.");
+            problems.Add(T.ProblemRcloneRetrying);
         if (sync is { ErrorCount: > 0 })
-            problems.Add($"rclone 누적 오류 {sync.ErrorCount}건");
+            problems.Add(T.ProblemRcloneErrors(sync.ErrorCount));
         if (!string.IsNullOrWhiteSpace(sync?.LastError))
             problems.Add(CompactMessage(sync.LastError, 320));
         if (cache is { OutOfSpace: true })
-            problems.Add("VFS 캐시 공간이 부족합니다.");
+            problems.Add(T.ProblemCacheOutOfSpace);
         if (cache is { ErroredFiles: > 0 })
-            problems.Add($"캐시 오류 파일 {cache.ErroredFiles}개");
+            problems.Add(T.ProblemCacheErroredFiles(cache.ErroredFiles));
 
         _problemLabel.Text = string.Join(" · ", problems);
         _problemLabel.Visible = problems.Count > 0;
@@ -342,11 +344,11 @@ internal sealed class StatusForm : Form
         {
             _noTransfers.Text = status.Phase == MountPhase.Mounted
                 ? sync?.Phase == SyncPhase.Waiting
-                    ? "업로드 대기 중인 파일이 아직 전송을 시작하지 않았습니다."
+                    ? T.NoTransfersWaitingToStart
                     : sync is { ActiveFiles: > 0 }
-                        ? "업로드 준비 중입니다."
-                        : "활성 업로드가 없습니다."
-                : "마운트가 실행 중일 때 표시됩니다.";
+                        ? T.NoTransfersPreparing
+                        : T.NoActiveUploads
+                : T.NoTransfersMountedOnly;
         }
 
         AdjustListColumns();
@@ -406,7 +408,7 @@ internal sealed class StatusForm : Form
 
         _syncHeadline = new Label
         {
-            Text = "마운트 준비 중",
+            Text = T.InitialSyncHeadline,
             AutoSize = true,
             Font = new Font(Font.FontFamily, 16F, FontStyle.Bold),
             ForeColor = Color.FromArgb(23, 64, 113),
@@ -441,7 +443,7 @@ internal sealed class StatusForm : Form
             Minimum = 0,
             Maximum = 100,
             Value = 0,
-            AccessibleName = "동기화 진행률",
+            AccessibleName = T.AccessibleSyncProgress,
             Margin = new Padding(0)
         };
 
@@ -468,25 +470,25 @@ internal sealed class StatusForm : Form
         info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
 
         var syncGrid = CreateInfoGrid();
-        _modeValue = AddInfoRow(syncGrid, "상태");
-        _percentValue = AddInfoRow(syncGrid, "진행률");
-        _amountValue = AddInfoRow(syncGrid, "전송량");
-        _speedValue = AddInfoRow(syncGrid, "속도");
-        _etaValue = AddInfoRow(syncGrid, "남은 시간");
-        _filesValue = AddInfoRow(syncGrid, "업로드 파일");
-        _lastCompletedValue = AddInfoRow(syncGrid, "최근 완료");
-        var left = WrapInfoColumn("동기화", syncGrid);
+        _modeValue = AddInfoRow(syncGrid, T.InfoStatus);
+        _percentValue = AddInfoRow(syncGrid, T.InfoProgress);
+        _amountValue = AddInfoRow(syncGrid, T.InfoTransferred);
+        _speedValue = AddInfoRow(syncGrid, T.InfoSpeed);
+        _etaValue = AddInfoRow(syncGrid, T.InfoRemaining);
+        _filesValue = AddInfoRow(syncGrid, T.InfoUploadFiles);
+        _lastCompletedValue = AddInfoRow(syncGrid, T.InfoLastCompleted);
+        var left = WrapInfoColumn(T.HeadingSync, syncGrid);
         left.Margin = new Padding(0, 0, 12, 0);
 
         var mountGrid = CreateInfoGrid();
-        _mountValue = AddInfoRow(mountGrid, "마운트");
+        _mountValue = AddInfoRow(mountGrid, T.InfoMount);
         _processValue = AddInfoRow(mountGrid, "rclone");
-        _mountedSinceValue = AddInfoRow(mountGrid, "마운트 시각");
-        _cacheValue = AddInfoRow(mountGrid, "VFS 캐시");
-        _cacheFilesValue = AddInfoRow(mountGrid, "캐시 파일");
-        _rcValue = AddInfoRow(mountGrid, "제어 API");
-        _nextRetryValue = AddInfoRow(mountGrid, "다음 재시도");
-        var right = WrapInfoColumn("마운트 · 캐시", mountGrid);
+        _mountedSinceValue = AddInfoRow(mountGrid, T.InfoMountedSince);
+        _cacheValue = AddInfoRow(mountGrid, T.InfoVfsCache);
+        _cacheFilesValue = AddInfoRow(mountGrid, T.InfoCacheFiles);
+        _rcValue = AddInfoRow(mountGrid, T.InfoControlApi);
+        _nextRetryValue = AddInfoRow(mountGrid, T.InfoNextRetry);
+        var right = WrapInfoColumn(T.HeadingMountCache, mountGrid);
         right.Margin = new Padding(12, 0, 0, 0);
 
         info.Controls.Add(left, 0, 0);
@@ -504,9 +506,9 @@ internal sealed class StatusForm : Form
             AutoEllipsis = true,
             Font = new Font(Font.FontFamily, 8.5F, FontStyle.Regular),
             ForeColor = Muted,
-            Text = $"VFS 캐시: {_options.CacheDir}\n" +
-                   $"rclone 로그: {_options.LogFile}\n" +
-                   $"트레이 로그: {_options.AppLogFile}",
+            Text = $"{T.InfoVfsCachePath}{_options.CacheDir}\n" +
+                   $"{T.InfoRcloneLogPath}{_options.LogFile}\n" +
+                   $"{T.InfoTrayLogPath}{_options.AppLogFile}",
             Margin = new Padding(0, 0, 0, 8)
         };
         return paths;
@@ -523,10 +525,10 @@ internal sealed class StatusForm : Form
             Margin = new Padding(0)
         };
 
-        _closeButton = MakeButton("닫기");
-        _openLogsButton = MakeButton("로그 보기");
-        _openCacheButton = MakeButton("캐시 폴더 열기");
-        _openDriveButton = MakeButton("드라이브 열기");
+        _closeButton = MakeButton(T.ButtonClose);
+        _openLogsButton = MakeButton(T.ButtonViewLogs);
+        _openCacheButton = MakeButton(T.ButtonOpenCacheFolder);
+        _openDriveButton = MakeButton(T.ButtonOpenDrive);
         _closeButton.Click += (_, _) => Close();
         _openLogsButton.Click += (_, _) => _openLogs();
         _openCacheButton.Click += (_, _) => _openCache();

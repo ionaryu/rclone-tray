@@ -6,21 +6,19 @@ internal static class RcloneLocator
     {
         var requested = Environment.ExpandEnvironmentVariables(configured.Trim().Trim('"'));
         if (string.IsNullOrWhiteSpace(requested))
-            throw new InvalidOperationException("rclone 실행 파일 경로가 비어 있습니다.");
+            throw new InvalidOperationException(Ui.Strings.ErrorRclonePathEmpty);
         if (Path.GetExtension(requested).Length == 0)
             requested += ".exe";
 
         if (Path.IsPathFullyQualified(requested))
             return Probe(requested) ??
-                   throw new FileNotFoundException($"rclone 실행 파일을 찾을 수 없습니다: {requested}", requested);
+                   throw new FileNotFoundException(Ui.Strings.ErrorRcloneFileNotFound(requested), requested);
 
         if (requested.Contains(Path.DirectorySeparatorChar) || requested.Contains(Path.AltDirectorySeparatorChar))
         {
             var relative = Path.Combine(AppContext.BaseDirectory, requested);
             return Probe(relative) ??
-                   throw new FileNotFoundException(
-                       $"rclone 실행 파일을 찾을 수 없습니다: {relative}",
-                       requested);
+                   throw new FileNotFoundException(Ui.Strings.ErrorRcloneFileNotFound(relative), requested);
         }
 
         var besideApplication = Path.Combine(AppContext.BaseDirectory, requested);
@@ -61,7 +59,7 @@ internal static class RcloneLocator
         }
 
         throw new FileNotFoundException(
-            $"'{requested}'을(를) 찾을 수 없습니다. rclone을 설치하거나 TrayOptions.RcloneExecutable에 rclone.exe 전체 경로를 지정하세요.",
+            Ui.Strings.ErrorRcloneNotFoundHelp(requested),
             requested);
     }
 

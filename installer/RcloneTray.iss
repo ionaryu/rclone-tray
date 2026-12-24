@@ -7,7 +7,7 @@
 ;   ..\src\RcloneTray\Assets\RcloneTray.ico
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.1"
+  #define MyAppVersion "1.2.0"
 #endif
 #ifndef OutputSuffix
   #define OutputSuffix ""
@@ -43,8 +43,8 @@ SetupIconFile=..\src\RcloneTray\Assets\RcloneTray.ico
 UninstallDisplayIcon={app}\RcloneTray.exe
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
 WizardStyle=modern
-ShowLanguageDialog=no
-InfoBeforeFile=BEFORE-INSTALL.txt
+; Always offer English/Korean; each language also selects its own InfoBeforeFile.
+ShowLanguageDialog=yes
 Compression=lzma2/max
 SolidCompression=yes
 ; The app holds this mutex while running. Setup and uninstaller must not
@@ -54,20 +54,31 @@ CloseApplications=no
 RestartApplications=no
 
 [Languages]
-Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "BEFORE-INSTALL-en.txt"
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"; InfoBeforeFile: "BEFORE-INSTALL.txt"
+
+[CustomMessages]
+english.TaskDesktopShortcut=Create a &desktop shortcut
+english.GroupAdditionalTasks=Additional tasks:
+english.ShortcutComment=RcloneTray tray app
+english.RunRcloneTray=Launch RcloneTray (stop the existing RcloneMountGcrypt task first)
+korean.TaskDesktopShortcut=바탕 화면에 바로 가기 만들기
+korean.GroupAdditionalTasks=추가 작업:
+korean.ShortcutComment=RcloneTray 트레이 프로그램
+korean.RunRcloneTray=RcloneTray 실행 (기존 RcloneMountGcrypt 작업을 먼저 중지하세요)
 
 [Tasks]
-Name: "desktopicon"; Description: "바탕 화면에 바로 가기 만들기"; GroupDescription: "추가 작업:"; Flags: unchecked
+Name: "desktopicon"; Description: "{cm:TaskDesktopShortcut}"; GroupDescription: "{cm:GroupAdditionalTasks}"; Flags: unchecked
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\RcloneTray"; Filename: "{app}\RcloneTray.exe"; WorkingDir: "{app}"; Comment: "RcloneTray 트레이 프로그램"
-Name: "{autodesktop}\RcloneTray"; Filename: "{app}\RcloneTray.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "RcloneTray 트레이 프로그램"
+Name: "{autoprograms}\RcloneTray"; Filename: "{app}\RcloneTray.exe"; WorkingDir: "{app}"; Comment: "{cm:ShortcutComment}"
+Name: "{autodesktop}\RcloneTray"; Filename: "{app}\RcloneTray.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "{cm:ShortcutComment}"
 
 [Run]
-Filename: "{app}\RcloneTray.exe"; Description: "RcloneTray 실행 (기존 RcloneMountGcrypt 작업을 먼저 중지하세요)"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\RcloneTray.exe"; Description: "{cm:RunRcloneTray}"; Flags: nowait postinstall skipifsilent unchecked
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

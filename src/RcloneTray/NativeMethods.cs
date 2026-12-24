@@ -57,7 +57,7 @@ internal static class NativeMethods
         {
             var error = Marshal.GetLastWin32Error();
             job.Dispose();
-            throw new Win32Exception(error, "Windows 작업 개체를 만들지 못했습니다.");
+            throw new Win32Exception(error, Ui.Strings.ErrorJobCreate);
         }
 
         try
@@ -77,7 +77,7 @@ internal static class NativeMethods
                     (uint)Marshal.SizeOf<JobObjectExtendedLimitInformation>()))
             {
                 var error = Marshal.GetLastWin32Error();
-                throw new Win32Exception(error, "작업 개체에 종료 시 함께 종료 옵션을 설정하지 못했습니다.");
+                throw new Win32Exception(error, Ui.Strings.ErrorJobConfigureKillOnClose);
             }
 
             return job;
@@ -94,7 +94,7 @@ internal static class NativeMethods
         if (!AssignProcessToJobObject(job, process.Handle))
         {
             var error = Marshal.GetLastWin32Error();
-            throw new Win32Exception(error, "rclone 프로세스를 작업 개체에 연결하지 못했습니다.");
+            throw new Win32Exception(error, Ui.Strings.ErrorJobAssign);
         }
     }
 
@@ -108,6 +108,26 @@ internal static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool DestroyIcon(IntPtr hIcon);
+
+    [DllImport("kernel32.dll")]
+    private static extern ushort GetUserDefaultUILanguage();
+
+    /// <summary>
+    /// Returns the current user's Windows display-language identifier (LANGID),
+    /// or zero when the API is unavailable. The app itself is compiled as
+    /// English-neutral and reads the catalog in this language at startup.
+    /// </summary>
+    public static ushort GetUserDisplayLanguageId()
+    {
+        try
+        {
+            return GetUserDefaultUILanguage();
+        }
+        catch
+        {
+            return 0;
+        }
+    }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeJobHandle CreateJobObject(IntPtr lpJobAttributes, string? lpName);

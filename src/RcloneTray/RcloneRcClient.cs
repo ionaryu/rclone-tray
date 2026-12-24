@@ -49,7 +49,7 @@ internal sealed class RcloneRcClient : IDisposable
         }
         catch (JsonException ex)
         {
-            throw new RcloneRcException("rclone 제어 API의 VFS 통계 응답을 읽지 못했습니다.", ex);
+            throw new RcloneRcException(Ui.Strings.ErrorVfsStatsParse, ex);
         }
     }
 
@@ -65,7 +65,7 @@ internal sealed class RcloneRcClient : IDisposable
         }
         catch (JsonException ex)
         {
-            throw new RcloneRcException("rclone 제어 API의 VFS 업로드 큐 응답을 읽지 못했습니다.", ex);
+            throw new RcloneRcException(Ui.Strings.ErrorVfsQueueParse, ex);
         }
     }
 
@@ -78,7 +78,7 @@ internal sealed class RcloneRcClient : IDisposable
         }
         catch (JsonException ex)
         {
-            throw new RcloneRcException("rclone 제어 API의 전송 통계 응답을 읽지 못했습니다.", ex);
+            throw new RcloneRcException(Ui.Strings.ErrorTransferStatsParse, ex);
         }
     }
 
@@ -106,11 +106,11 @@ internal sealed class RcloneRcClient : IDisposable
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new RcloneRcException($"rclone 제어 API({endpoint}) 응답 시간이 초과되었습니다.");
+            throw new RcloneRcException(Ui.Strings.ErrorRcTimeout(endpoint));
         }
         catch (HttpRequestException ex)
         {
-            throw new RcloneRcException($"rclone 제어 API({endpoint})에 연결할 수 없습니다: {ex.Message}", ex);
+            throw new RcloneRcException(Ui.Strings.ErrorRcConnect(endpoint, ex.Message), ex);
         }
 
         using (response)
@@ -122,18 +122,18 @@ internal sealed class RcloneRcClient : IDisposable
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                throw new RcloneRcException($"rclone 제어 API({endpoint}) 응답을 읽는 시간이 초과되었습니다.");
+                throw new RcloneRcException(Ui.Strings.ErrorRcReadTimeout(endpoint));
             }
             catch (HttpRequestException ex)
             {
-                throw new RcloneRcException($"rclone 제어 API({endpoint}) 응답을 읽지 못했습니다: {ex.Message}", ex);
+                throw new RcloneRcException(Ui.Strings.ErrorRcRead(endpoint, ex.Message), ex);
             }
 
             if (!response.IsSuccessStatusCode)
             {
                 var detail = TryReadError(body) ?? Compact(body, 200);
                 throw new RcloneRcException(
-                    $"rclone 제어 API({endpoint}) 오류({(int)response.StatusCode}): {detail}");
+                    Ui.Strings.ErrorRcStatus(endpoint, (int)response.StatusCode, detail));
             }
 
             return body;
@@ -164,7 +164,7 @@ internal sealed class RcloneRcClient : IDisposable
     {
         var singleLine = body.Replace('\r', ' ').Replace('\n', ' ').Trim();
         if (singleLine.Length == 0)
-            return "응답 본문 없음";
+            return Ui.Strings.EmptyResponseBody;
         return singleLine.Length <= maxLength ? singleLine : singleLine[..(maxLength - 1)] + "…";
     }
 

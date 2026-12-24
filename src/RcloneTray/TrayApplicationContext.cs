@@ -6,6 +6,8 @@ namespace RcloneTray;
 
 internal sealed class TrayApplicationContext : ApplicationContext
 {
+    private static UiStrings T => Ui.Strings;
+
     private const int TooltipMaxLength = 63;
     private const int BalloonTitleMaxLength = 63;
     private const int BalloonTextMaxLength = 255;
@@ -42,10 +44,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     public TrayApplicationContext(TrayOptions options, TrayLog log)
     {
+        var text = Ui.Strings;
         _options = options;
         _log = log;
-        _lastStatus = new ServiceStatus(MountPhase.Stopped, "중지됨", "마운트가 중지되어 있습니다.");
-        _log.Info("RcloneTray 트레이 앱을 초기화합니다.");
+        _lastStatus = new ServiceStatus(MountPhase.Stopped, text.InitialStatusSummary, text.InitialStatusDetail);
+        _log.Info(text.LogTrayInitialized);
 
         _service = new RcloneMountService(options, log);
 
@@ -54,31 +57,31 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _dispatcher = new Control();
         _ = _dispatcher.Handle;
 
-        _statusItem = new ToolStripMenuItem("상태: 중지됨") { Enabled = false };
-        _startItem = new ToolStripMenuItem("마운트 시작");
-        _stopItem = new ToolStripMenuItem("마운트 중지");
-        _restartItem = new ToolStripMenuItem("다시 시작");
-        _showStatusItem = new ToolStripMenuItem("상태 보기");
-        _openDriveItem = new ToolStripMenuItem($"{_options.MountPoint} 드라이브 열기");
-        _openCacheItem = new ToolStripMenuItem("캐시 폴더 열기");
-        _viewLogsItem = new ToolStripMenuItem("로그 보기");
-        _openRcloneLogItem = new ToolStripMenuItem("rclone 로그 열기");
-        _openTrayLogItem = new ToolStripMenuItem("트레이 로그 열기");
-        _startupItem = new ToolStripMenuItem("Windows 시작 시 자동 실행")
+        _statusItem = new ToolStripMenuItem(StatusPresentation.BuildMenuStatus(_lastStatus)) { Enabled = false };
+        _startItem = new ToolStripMenuItem(text.MenuStartMount);
+        _stopItem = new ToolStripMenuItem(text.MenuStopMount);
+        _restartItem = new ToolStripMenuItem(text.MenuRestartMount);
+        _showStatusItem = new ToolStripMenuItem(text.MenuShowStatus);
+        _openDriveItem = new ToolStripMenuItem(text.MenuOpenDrive(_options.MountPoint));
+        _openCacheItem = new ToolStripMenuItem(text.MenuOpenCacheFolder);
+        _viewLogsItem = new ToolStripMenuItem(text.MenuViewLogs);
+        _openRcloneLogItem = new ToolStripMenuItem(text.MenuOpenRcloneLog);
+        _openTrayLogItem = new ToolStripMenuItem(text.MenuOpenTrayLog);
+        _startupItem = new ToolStripMenuItem(text.MenuStartWithWindows)
         {
             CheckOnClick = true,
             Checked = StartupRegistration.IsEnabled()
         };
-        _exitItem = new ToolStripMenuItem("종료");
+        _exitItem = new ToolStripMenuItem(text.MenuExit);
 
         _startItem.Click += async (_, _) => await RunActionAsync(_service.StartAsync);
         _stopItem.Click += async (_, _) => await RunActionAsync(_service.StopAsync);
         _restartItem.Click += async (_, _) => await RunActionAsync(_service.RestartAsync);
         _showStatusItem.Click += (_, _) => ShowStatusDetails();
         _openDriveItem.Click += (_, _) => OpenDrive();
-        _openCacheItem.Click += (_, _) => OpenPath(_options.CacheDir, isDirectory: true, "캐시 폴더");
-        _openRcloneLogItem.Click += (_, _) => OpenPath(_options.LogFile, isDirectory: false, "rclone 로그");
-        _openTrayLogItem.Click += (_, _) => OpenPath(_options.AppLogFile, isDirectory: false, "트레이 로그");
+        _openCacheItem.Click += (_, _) => OpenPath(_options.CacheDir, isDirectory: true, text.LabelCacheFolder);
+        _openRcloneLogItem.Click += (_, _) => OpenPath(_options.LogFile, isDirectory: false, text.LabelRcloneLog);
+        _openTrayLogItem.Click += (_, _) => OpenPath(_options.AppLogFile, isDirectory: false, text.LabelTrayLog);
         _startupItem.Click += OnStartupItemClick;
         _exitItem.Click += async (_, _) => await ExitAsync();
 
@@ -108,7 +111,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _notifyIcon = new NotifyIcon
         {
             Icon = SystemIcons.Information,
-            Text = LimitLength("RcloneTray · 시작 준비 중", TooltipMaxLength),
+            Text = LimitLength(text.TrayInitializingTooltip, TooltipMaxLength),
             Visible = false,
             ContextMenuStrip = _menu
         };
@@ -148,8 +151,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Error("트레이 메뉴 작업 중 오류가 발생했습니다.", ex);
-            ShowBalloon("RcloneTray 오류", ex.Message, ToolTipIcon.Error);
+            _log.Error(T.LogTrayOperationError, ex);
+            ShowBalloon(T.ErrorBalloonTitle, ex.Message, ToolTipIcon.Error);
         }
         finally
         {
@@ -166,11 +169,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _exiting = true;
         _autoStartTimer.Stop();
-        _log.Info("사용자가 트레이 앱 종료를 선택했습니다.");
+        _log.Info(T.LogTrayExitSelected);
 
         if (!_disposed)
         {
-            _notifyIcon.Text = LimitLength("RcloneTray · 종료하는 중", TooltipMaxLength);
+            _notifyIcon.Text = LimitLength(T.TrayShuttingDownTooltip, TooltipMaxLength);
             UpdateMenuState();
         }
 
@@ -180,7 +183,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Error("트레이 앱 종료 처리 중 오류가 발생했습니다.", ex);
+            _log.Error(T.LogTrayExitError, ex);
         }
 
         CloseStatusForm();
@@ -270,7 +273,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Warn("트레이 아이콘을 갱신하지 못했습니다: " + ex.Message);
+            _log.Warn(T.LogTrayIconUpdateFailed(ex.Message));
         }
     }
 
@@ -300,7 +303,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var phase = _lastStatus.Phase;
         var busy = _uiBusy || _exiting;
         _statusItem.Text = StatusPresentation.BuildMenuStatus(_lastStatus);
-        _startItem.Text = phase == MountPhase.Faulted ? "지금 시작" : "마운트 시작";
+        _startItem.Text = phase == MountPhase.Faulted ? T.MenuStartNow : T.MenuStartMount;
         _startItem.Enabled = !busy && phase is (MountPhase.Stopped or MountPhase.Faulted);
         _stopItem.Enabled = !busy && phase is (MountPhase.Starting or MountPhase.Mounted or MountPhase.Degraded or MountPhase.Faulted);
         _restartItem.Enabled = !busy && phase is (MountPhase.Starting or MountPhase.Mounted or MountPhase.Degraded or MountPhase.Faulted);
@@ -323,14 +326,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             StartupRegistration.SetEnabled(_startupItem.Checked);
             _log.Info(_startupItem.Checked
-                ? "Windows 시작 시 자동 실행을 켰습니다."
-                : "Windows 시작 시 자동 실행을 껐습니다.");
+                ? T.LogStartWithWindowsOn
+                : T.LogStartWithWindowsOff);
         }
         catch (Exception ex)
         {
             _startupItem.Checked = !_startupItem.Checked;
-            _log.Error("Windows 시작 시 자동 실행 설정에 실패했습니다.", ex);
-            ShowBalloon("자동 실행 설정 실패", ex.Message, ToolTipIcon.Error);
+            _log.Error(T.LogAutostartSettingFailed, ex);
+            ShowBalloon(T.StartupSettingFailedTitle, ex.Message, ToolTipIcon.Error);
         }
     }
 
@@ -343,7 +346,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     private void OpenDrive() =>
-        OpenPath(_options.MountPoint + Path.DirectorySeparatorChar, isDirectory: true, "드라이브");
+        OpenPath(_options.MountPoint + Path.DirectorySeparatorChar, isDirectory: true, T.LabelDrive);
 
     private void OpenPath(string path, bool isDirectory, string label)
     {
@@ -354,7 +357,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (!exists)
         {
             UpdateMenuState();
-            ShowBalloon("RcloneTray", $"{label}을(를) 찾을 수 없습니다.{Environment.NewLine}{path}", ToolTipIcon.Warning);
+            ShowBalloon("RcloneTray", T.PathNotFound(label, path), ToolTipIcon.Warning);
             return;
         }
 
@@ -368,8 +371,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Error($"{label} 열기 실패: {path}", ex);
-            ShowBalloon("열기 실패", ex.Message, ToolTipIcon.Error);
+            _log.Error(T.LogOpenFailed(label, path), ex);
+            ShowBalloon(T.OpenFailedTitle, ex.Message, ToolTipIcon.Error);
         }
     }
 
@@ -399,16 +402,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
         form.Activate();
     }
 
-    private void OpenCacheFromForm() => OpenPath(_options.CacheDir, isDirectory: true, "캐시 폴더");
+    private void OpenCacheFromForm() => OpenPath(_options.CacheDir, isDirectory: true, T.LabelCacheFolder);
 
     private void OpenLogsFromForm()
     {
         if (_exiting || _disposed)
             return;
         if (File.Exists(_options.LogFile))
-            OpenPath(_options.LogFile, isDirectory: false, "rclone 로그");
+            OpenPath(_options.LogFile, isDirectory: false, T.LabelRcloneLog);
         if (!_exiting && !_disposed && File.Exists(_options.AppLogFile))
-            OpenPath(_options.AppLogFile, isDirectory: false, "트레이 로그");
+            OpenPath(_options.AppLogFile, isDirectory: false, T.LabelTrayLog);
     }
 
     private void ShowBalloon(string title, string text, ToolTipIcon icon = ToolTipIcon.Info)
@@ -425,7 +428,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
-            _log.Warn("풍선 알림을 표시하지 못했습니다: " + ex.Message);
+            _log.Warn(T.LogBalloonFailed(ex.Message));
         }
     }
 
@@ -468,7 +471,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Warn("자동 시작 타이머를 정리하지 못했습니다: " + ex.Message);
+            _log.Warn(T.LogAutoStartTimerCleanupFailed(ex.Message));
         }
 
         try
@@ -478,7 +481,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Warn("트레이 아이콘을 정리하지 못했습니다: " + ex.Message);
+            _log.Warn(T.LogTrayIconCleanupFailed(ex.Message));
         }
 
         if (_ownedTrayIcon is not null)
@@ -489,7 +492,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
             catch (Exception ex)
             {
-                _log.Warn("트레이 아이콘 리소스를 정리하지 못했습니다: " + ex.Message);
+                _log.Warn(T.LogTrayIconResourceCleanupFailed(ex.Message));
             }
             _ownedTrayIcon = null;
             _trayIconKey = null;
@@ -514,7 +517,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _log.Warn("상태 창을 정리하지 못했습니다: " + ex.Message);
+            _log.Warn(T.LogStatusFormCleanupFailed(ex.Message));
         }
     }
 }

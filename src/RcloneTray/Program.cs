@@ -11,13 +11,13 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
+        Ui.Initialize();
+        var text = Ui.Strings;
 
         if (IsProcessElevated())
         {
             MessageBox.Show(
-                "관리자 권한으로 실행되고 있습니다.\n\n" +
-                "--network-mode로 마운트한 드라이브가 일반 Windows 탐색기에 보이도록 " +
-                "RcloneTray를 일반 사용자 권한으로 다시 실행해 주세요.",
+                text.ElevatedNotice,
                 "RcloneTray",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
@@ -33,7 +33,7 @@ internal static class Program
         catch (Exception ex)
         {
             MessageBox.Show(
-                "RcloneTray 설정이 올바르지 않습니다.\n\n" + ex.Message,
+                text.InvalidSettingsHeading + ex.Message,
                 "RcloneTray",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
@@ -44,7 +44,7 @@ internal static class Program
         if (!createdNew)
         {
             MessageBox.Show(
-                "RcloneTray가 이미 실행 중입니다. 알림 영역의 아이콘을 확인해 주세요.",
+                text.AlreadyRunningNotice,
                 "RcloneTray",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
@@ -55,9 +55,9 @@ internal static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) =>
         {
-            log.Error("처리되지 않은 UI 스레드 예외가 발생했습니다.", e.Exception);
+            log.Error(text.LogUnhandledUiException, e.Exception);
             MessageBox.Show(
-                "예상하지 못한 오류가 발생했습니다.\n\n" + e.Exception.Message,
+                text.UnexpectedErrorHeading + e.Exception.Message,
                 "RcloneTray",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);
@@ -71,9 +71,9 @@ internal static class Program
         }
         catch (Exception ex)
         {
-            log.Error("RcloneTray를 실행하는 중 치명적인 오류가 발생했습니다.", ex);
+            log.Error(text.LogFatalStartup, ex);
             MessageBox.Show(
-                "RcloneTray를 시작하지 못했습니다.\n\n" + ex.Message,
+                text.StartupFailedHeading + ex.Message,
                 "RcloneTray",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error);

@@ -1,0 +1,23 @@
+﻿Before installing RcloneTray
+===========================
+
+1. The default install folder is F:\Apps\RcloneTray. RcloneTray installs for the
+   current user without administrator privileges. You can change the folder in
+   the wizard, but C: is not recommended.
+
+2. The app manages only the rclone process it starts itself. If the existing
+   Task Scheduler task RcloneMountGcrypt is mounting X:, stop or disable that
+   task and exit its rclone process first.
+
+3. If an upload is currently in progress, it is safer to wait for it to finish
+   before switching. The installer does not change uploads or the task.
+
+4. This installer requires the .NET 10 Desktop Runtime. RcloneTray will not
+   run without it. (It is installed on this PC.)
+
+5. RcloneTray does not start automatically when installation finishes. Launch
+   the RcloneTray shortcut in the Start menu as a normal user. You can turn on
+   "Run at Windows startup" from the tray menu.
+
+6. Uninstalling removes the install folder and startup registration. rclone
+   cache files and logs under F:\gdrive are not deleted.

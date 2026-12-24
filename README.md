@@ -12,9 +12,11 @@ RcloneTray is a small Windows notification-area app that starts, watches and sto
 packages.
 
 It shows whether a mount is healthy, whether rclone is uploading or queued, and how far
-the current upload batch has progressed. The current interface text is in Korean.
+the current upload batch has progressed. The tray menu, hover text, status window,
+notifications, dialogs and diagnostic log sentences follow the Windows display language:
+Korean on Korean Windows, English otherwise. The installer lets you choose English or 한국어.
 
-![RcloneTray status window showing a sample upload at 42 percent](docs/images/status-window.png)
+![RcloneTray Status window showing a sample upload at 42 percent](docs/images/status-window-en.png)
 
 *Screenshot uses sample data.*
 
@@ -27,7 +29,10 @@ the current upload batch has progressed. The current interface text is in Korean
 - **Full status window:** double-click the tray icon to open a live form with a progress
   bar, transferred/total bytes, speed, ETA, active upload rows, mount details, VFS cache
   usage and error indicators.
-- **Small and per-user:** the installer is 2.19 MB and needs no administrator rights. It
+- **English and Korean interface:** every menu item, tooltip, status label, dialog,
+  notification and log sentence is localized. The Windows display language selects the
+  app language at startup; `RCLONETRAY_LANG=en` or `ko` can override it.
+- **Small and per-user:** the installer is 2.20 MB and needs no administrator rights. It
   installs into `F:\Apps\RcloneTray` by default and reuses the installed .NET 10 Desktop
   Runtime.
 - **Safe lifecycle:** rclone runs in a Windows Job Object with `KILL_ON_JOB_CLOSE`, so the
@@ -54,15 +59,15 @@ The default remote name, drive letters and storage paths are tailored for this s
 Download the latest release from
 [GitHub Releases](https://github.com/ionaryu/rclone-tray/releases/latest).
 
-For **v1.1.1**:
+For **v1.2.0**:
 
 | Asset | Link |
 |---|---|
-| Installer (2.19 MB) | [RcloneTray-Setup-1.1.1-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe) |
-| SHA-256 checksum | [RcloneTray-Setup-1.1.1-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe.sha256) |
+| Installer (2.20 MB) | [RcloneTray-Setup-1.2.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe) |
+| SHA-256 checksum | [RcloneTray-Setup-1.2.0-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe.sha256) |
 
 ```text
-9614fac4dec0ee5fd0d04391f2fb2d7ab9de5a10b705804b1615be0499414e2a
+59e4a69b72399afbb39a4074d94e5c0caa653dd111dd68e3a2fc7cc80cfd2d20
 ```
 
 - The installer is **framework-dependent**: it packages four app files (about 0.4 MB) and
@@ -72,9 +77,13 @@ For **v1.1.1**:
   The path can be changed in the wizard. It creates a Start menu shortcut, an optional
   desktop shortcut, an uninstall entry, and removes the app's `HKCU\...\Run` value on
   uninstall. It does not delete `F:\gdrive` cache or logs.
+- The setup wizard first offers **English** or **한국어**. That choice changes the wizard
+  text, task/run captions and the matching pre-install checklist
+  (`BEFORE-INSTALL-en.txt` or `BEFORE-INSTALL.txt`). The app itself follows the Windows
+  display language, independently of the language chosen for setup.
 - The installer does **not** start the app automatically. If you check **Launch
   RcloneTray** on the final wizard page, Windows starts the new process as a child of the
-  installer; v1.1.1 resolves rclone's real WinGet package executable for that case.
+  installer; RcloneTray resolves rclone's real WinGet package executable for that case.
 - The installer is **not code-signed**, so Windows SmartScreen may show an unknown
   publisher warning. Verify the SHA-256 above before choosing **More info → Run anyway**.
 - If an older RcloneTray is running, exit it from the tray menu before installing or
@@ -103,8 +112,8 @@ before switching, then retire any old scheduled-task mount:
 3. Run the installer from a normal Explorer window, **not** with **Run as administrator**.
 4. Start **RcloneTray** from the Start menu. It starts `rclone mount gcrypt: X:` after about
    0.75 seconds.
-5. To start it at sign-in, right-click the tray icon and choose **Windows 시작 시 자동 실행**
-   (Run at Windows startup). RcloneTray and Visual Studio must be run non-elevated so the
+5. To start it at sign-in, right-click the tray icon and choose **Run at Windows startup**.
+   RcloneTray and Visual Studio must be run non-elevated so the
    `--network-mode` drive is visible to a normal Explorer.
 
 RcloneTray refuses to run from an elevated token. Do not use the old `gdrive_create.ps1` /
@@ -113,7 +122,7 @@ the old task.
 
 ## Tray indicator and menu
 
-![Tray icon states: idle, syncing, waiting, degraded, retrying, stopped](docs/images/tray-icons.png)
+![Tray icon states: idle, syncing, waiting, degraded, retrying, stopped](docs/images/tray-icons-en.png)
 
 | Tray icon | Meaning |
 |---|---|
@@ -126,11 +135,11 @@ the old task.
 | Amber dots | Starting or stopping |
 
 **Mouse hover.** The tray tooltip shows the most useful live summary, for example
-`RcloneTray · 동기화 중 42% · 2.5 MiB/s`, `RcloneTray · 동기화 대기 0% · 3개` or
-`RcloneTray · 마운트됨 · 업로드 없음`. The text stays within the 63-character Windows
+`RcloneTray · Syncing 42% · 2.5 MiB/s`, `RcloneTray · Waiting to sync 0% · 3` or
+`RcloneTray · Mounted · No uploads`. The text stays within the 63-character Windows
 notification-icon tooltip limit.
 
-**Double-click / Show status.** Opens the live **RcloneTray 상태** window. It contains:
+**Double-click / Show status.** Opens the live **RcloneTray Status** window. It contains:
 
 - a large sync state, percentage and progress bar;
 - completed/total bytes, aggregate speed and estimated remaining time;
@@ -146,14 +155,18 @@ the tray app.
 
 **Context menu.**
 
-- The first line summarises state, e.g. `상태: 마운트됨 · 동기화 중 42%`.
-- **마운트 시작 / 마운트 중지 / 다시 시작** (mount start / stop / restart). Stopping
+- The first line summarises state, e.g. `Status: Mounted · Syncing 42%`.
+- **Start mount / Stop mount / Restart**. Stopping
   cancels scheduled retries.
-- **상태 보기** (show status) opens the same live window.
-- **X: 드라이브 열기 / 캐시 폴더 열기** (open drive / open cache folder).
-- **로그 보기** opens the rclone and tray logs in the default editor.
-- **Windows 시작 시 자동 실행** toggles the current user's `HKCU` Run entry.
-- **종료** exits rclone through `core/quit` and closes the app.
+- **Show status** opens the same live window.
+- **Open X: drive / Open cache folder** opens the drive or VFS cache folder.
+- **View logs** opens **Open rclone log** and **Open tray log** in the default editor.
+- **Run at Windows startup** toggles the current user's `HKCU` Run entry.
+- **Exit** exits rclone through `core/quit` and closes the app.
+
+With the Korean interface these labels are **마운트 시작**, **마운트 중지**, **다시 시작**,
+**상태 보기**, **X: 드라이브 열기**, **캐시 폴더 열기**, **로그 보기**, **Windows 시작 시
+자동 실행** and **종료**.
 
 Double-clicking the icon now opens the status window rather than the drive. Use the context
 menu or the button in the status window to open the drive.
@@ -233,6 +246,20 @@ The tray log is rotated once to `.old` on the next start when it exceeds 2 MiB. 
 paths or a missing config do not crash the app: it stays in an error state and retries at
 2, 5, 15, 30 and 60 second backoff intervals.
 
+### UI language
+
+At startup RcloneTray reads the current user's Windows display language through
+`GetUserDefaultUILanguage`. A Korean display language selects Korean; every other display
+language selects English. The choice is fixed for that process; restart RcloneTray after
+changing the Windows display language. Set `RCLONETRAY_LANG=ko` or `RCLONETRAY_LANG=en`
+before launching to override the automatic choice manually. The installer's language
+choice is independent and only affects setup, not the installed app.
+
+The selected language covers every app-facing string: tray menu, hover text, status
+window, notifications, error messages, and diagnostic log sentences. For example, the
+resolved executable is logged under `rclone executable:` in English and
+`rclone 실행 파일:` in Korean.
+
 ### rclone executable lookup
 
 RcloneTray looks for `rclone.exe` beside the app, then on `PATH`, then in the per-user
@@ -242,7 +269,8 @@ WinGet Links directory. A symbolic link such as
 an installer-hosted child process can receive Win32 error 448 ("untrusted mount point") when
 starting through the WinGet link directly. If Windows blocks link resolution in that
 process too, the locator searches the WinGet package directory for `rclone.exe`. The actual
-executable path is logged as `rclone 실행 파일: ...`.
+executable path is logged under the localized `rclone executable:` / `rclone 실행 파일:`
+prefix.
 
 ## Lifecycle and recovery
 
@@ -295,7 +323,7 @@ for the installer.
    pwsh -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -SelfContained
    ```
 
-   The output is named `dist\RcloneTray-Setup-1.1.1-win-x64-self-contained.exe` (larger,
+   The output is named `dist\RcloneTray-Setup-1.2.0-win-x64-self-contained.exe` (larger,
    around 35 MB). Only the framework-dependent installer is attached to the GitHub release.
 
 There are no NuGet packages. The project targets `net10.0-windows`. The embedded
@@ -306,21 +334,23 @@ There are no NuGet packages. The project targets `net10.0-windows`. The embedded
 
 Tested with rclone v1.76.1 on Windows 11 x64 during this release:
 
+- the Windows display language resolved to Korean. The catalog test covered all 153 string
+  properties and 74 formatted methods in both languages, and verified that English output
+  contains no Hangul;
 - the published exe's embedded manifest parses and passes `mt.exe -validate_manifest`;
-- the installer installs/uninstalls per-user, appears as version 1.1.1 and leaves the old
-  `RcloneMountGcrypt` task disabled and any existing mount untouched;
-- an installed copy starts, mounts `gcrypt:` on `X:`, returns valid RC stats, and stops
-  cleanly (process and drive disappear);
-- an installed copy launched through an Inno Setup `[Run]` entry uses the real
-  `WinGet\Packages\...\rclone.exe` path and mounts without the 448 error;
-- on an **isolated local test remote** (not the user's cloud), a 64 MiB upload was shown
-  as waiting at 0%, then 9 → 18 → 28 → 37 → 46 → 56 → 65 → 74 → 84 → 93%, and finally
-  no uploads after completion; the live tray context showed the tooltip and status form
-  updating and then cancelled cleanly.
+- the installer compiled with both English and Korean choices. Isolated per-user install/
+  uninstall runs using `/LANG=english` and `/LANG=korean` installed all four payload files
+  byte-for-byte and removed their files, shortcut entries and uninstall keys. The running
+  installation on the test machine and its active mount were not modified or stopped;
+- on an **isolated local test remote** (not the user's cloud), separate English and Korean
+  tray runs each wrote 16 MiB. The tooltip and form moved from idle to waiting at 0%, to
+  uploading at 37% and 74%, then back to idle after the file completed. The localized menu,
+  mount-ready notice and icon state were verified, and only the test-owned process exited.
 
 Not verified: arbitrary third-party rclone remotes, non-x64 Windows, Windows 10 machines,
-other UI languages (the UI strings are Korean), authenticated RC, or upload progress for
-multipart server-side copy operations that rclone reports differently. The code uses
+an actual non-Korean Windows installation (English output was exercised with
+`RCLONETRAY_LANG=en` plus language-ID unit checks), authenticated RC, or upload progress
+for multipart server-side copy operations that rclone reports differently. The code uses
 public rclone RC fields; check your rclone version if the queue/state looks unexpected.
 
 ## Project layout
@@ -345,11 +375,16 @@ src/RcloneTray/
   SafeJobHandle.cs              Job Object handle cleanup
   TrayOptions.cs                defaults and validation
   TrayLog.cs                    F: diagnostics log
+  Ui.cs                         Windows display-language selection and override
+  UiStrings.cs                  typed two-language string contract
+  EnglishUiStrings.cs           English menu, tooltip, status, notice and log strings
+  KoreanUiStrings.cs            Korean menu, tooltip, status, notice and log strings
   app.manifest                  asInvoker + compatibility manifest
   Assets/RcloneTray.ico         app and installer icon
 installer/
   RcloneTray.iss                Inno Setup script
-  BEFORE-INSTALL.txt            pre-install checklist shown by the wizard
+  BEFORE-INSTALL.txt            Korean pre-install checklist
+  BEFORE-INSTALL-en.txt         English pre-install checklist
 scripts/
   build-installer.ps1           release publish (framework-dependent default), Inno Setup compile, SHA-256
   generate-icon.py              icon generator

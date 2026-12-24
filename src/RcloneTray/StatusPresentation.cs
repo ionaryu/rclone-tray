@@ -32,23 +32,25 @@ internal static class StatusPresentation
 
     public static string FormatDuration(TimeSpan duration)
     {
+        var text = Ui.Strings;
         if (duration <= TimeSpan.Zero)
-            return "0초";
+            return text.DurationZero;
 
         var seconds = (long)Math.Ceiling(duration.TotalSeconds);
         if (seconds < 60)
-            return $"{seconds}초";
+            return text.DurationSeconds((int)seconds);
 
         var span = TimeSpan.FromSeconds(seconds);
         if (span.TotalHours >= 24)
-            return $"{(int)span.TotalDays}일 {span.Hours}시간";
+            return text.DurationDays((int)span.TotalDays, span.Hours);
         if (span.TotalHours >= 1)
-            return $"{(int)span.TotalHours}시간 {span.Minutes}분";
-        return $"{span.Minutes}분 {span.Seconds}초";
+            return text.DurationHours((int)span.TotalHours, span.Minutes);
+        return text.DurationMinutes(span.Minutes, span.Seconds);
     }
 
     public static string BuildTrayTooltip(ServiceStatus status)
     {
+        var ui = Ui.Strings;
         string text;
         if (status.Phase == MountPhase.Mounted && status.Sync is { } sync)
         {
@@ -56,22 +58,22 @@ internal static class StatusPresentation
             {
                 SyncPhase.Uploading => sync.Percent is int uploadingPercent
                     ? sync.BytesPerSecond > 0
-                        ? $"RcloneTray · 동기화 중 {uploadingPercent}% · {FormatRate(sync.BytesPerSecond)}"
-                        : $"RcloneTray · 동기화 중 {uploadingPercent}% · {sync.ActiveFiles}개 전송"
-                    : $"RcloneTray · 동기화 중 · {sync.ActiveFiles}개 전송",
+                        ? ui.TooltipUploadingRate(uploadingPercent, FormatRate(sync.BytesPerSecond))
+                        : ui.TooltipUploadingFiles(uploadingPercent, sync.ActiveFiles)
+                    : ui.TooltipUploadingUnknown(sync.ActiveFiles),
                 SyncPhase.Waiting => sync.Percent is int waitingPercent
-                    ? $"RcloneTray · 동기화 대기 {waitingPercent}% · {sync.PendingFiles}개"
-                    : $"RcloneTray · 동기화 대기 · {sync.PendingFiles}개",
-                _ => "RcloneTray · 마운트됨 · 업로드 없음"
+                    ? ui.TooltipWaitingPercent(waitingPercent, sync.PendingFiles)
+                    : ui.TooltipWaitingUnknown(sync.PendingFiles),
+                _ => ui.TooltipIdle
             };
         }
         else
         {
             text = status.Phase switch
             {
-                MountPhase.Mounted => "RcloneTray · 마운트됨 · 업로드 없음",
-                MountPhase.Degraded => "RcloneTray · 마운트 확인 필요",
-                _ => $"RcloneTray · {status.Summary}"
+                MountPhase.Mounted => ui.TooltipIdle,
+                MountPhase.Degraded => ui.TooltipDegraded,
+                _ => ui.TooltipStatus(status.Summary)
             };
         }
 
@@ -80,27 +82,28 @@ internal static class StatusPresentation
 
     public static string BuildMenuStatus(ServiceStatus status)
     {
+        var ui = Ui.Strings;
         if (status.Phase == MountPhase.Mounted && status.Sync is { } sync)
         {
             return sync.Phase switch
             {
-                SyncPhase.Uploading when sync.Percent is int percent => $"상태: 마운트됨 · 동기화 중 {percent}%",
-                SyncPhase.Uploading => "상태: 마운트됨 · 동기화 중",
-                SyncPhase.Waiting => "상태: 마운트됨 · 동기화 대기",
-                _ => "상태: 마운트됨 · 업로드 없음"
+                SyncPhase.Uploading => ui.MenuStatusUploading(sync.Percent),
+                SyncPhase.Waiting => ui.MenuStatusWaiting,
+                _ => ui.MenuStatusIdle
             };
         }
 
-        return $"상태: {status.Summary}";
+        return ui.MenuStatusOther(status.Summary);
     }
 
     public static string BuildProgressDetail(SyncProgressInfo sync)
     {
+        var ui = Ui.Strings;
         if (sync.Phase == SyncPhase.Idle)
         {
             return sync.LastCompletedAt is { } completedAt
-                ? $"마지막 업로드 완료 {completedAt.LocalDateTime:HH:mm:ss}"
-                : "업로드 중이거나 대기 중인 파일이 없습니다.";
+                ? ui.ProgressIdleLastCompleted($"{completedAt.LocalDateTime:HH:mm:ss}")
+                : ui.ProgressIdleNoFiles;
         }
 
         var parts = new List<string>();
@@ -111,14 +114,14 @@ internal static class StatusPresentation
         if (sync.Phase == SyncPhase.Uploading)
         {
             if (sync.Eta is { } eta)
-                parts.Add($"남은 시간 약 {FormatDuration(eta)}");
+                parts.Add(ui.ProgressEta(FormatDuration(eta)));
             else if (sync.BytesPerSecond <= 0 && sync.TotalBytes > 0)
-                parts.Add("속도 측정 중");
-            parts.Add($"{sync.ActiveFiles}/{sync.PendingFiles}개 전송");
+                parts.Add(ui.ProgressMeasuringSpeed);
+            parts.Add(ui.ProgressActiveFiles(sync.ActiveFiles, sync.PendingFiles));
         }
         else
         {
-            parts.Add($"{sync.PendingFiles}개 업로드 대기");
+            parts.Add(ui.ProgressWaitingFiles(sync.PendingFiles));
         }
 
         return string.Join(" · ", parts);
