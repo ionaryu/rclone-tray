@@ -1,0 +1,347 @@
+# RcloneTray
+
+[English](README.md) | 한국어
+
+[![최신 릴리스](https://img.shields.io/github/v/release/ionaryu/rclone-tray?display_name=tag)](https://github.com/ionaryu/rclone-tray/releases/latest)
+[![플랫폼](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4)](#요구-환경)
+[![.NET](https://img.shields.io/badge/.NET-10-512BD4)](#요구-환경)
+
+RcloneTray는 `rclone mount gcrypt: X:` 마운트를 Windows 알림 영역에서 시작·감시·종료하는
+작은 WinForms 프로그램입니다. .NET 10의 `ApplicationContext`와 `NotifyIcon`만 사용하며
+Electron, WebView2, Tauri 같은 추가 런타임이나 NuGet 패키지는 쓰지 않습니다.
+
+마운트가 정상인지, rclone이 파일을 업로드 중인지·대기 중인지, 이번 업로드 묶음이 몇 %까지
+왔는지를 트레이 아이콘과 마우스 설명, 상세 창에서 보여 줍니다.
+
+![샘플 업로드 42%를 표시한 RcloneTray 상태 창](docs/images/status-window.png)
+
+*화면은 샘플 데이터로 캡처했습니다.*
+
+## 주요 기능
+
+- **마운트 감시:** 앱 시작 약 0.75초 뒤 rclone을 시작하고, 3초마다 VFS 상태와 드라이브
+  접근 여부를 확인합니다. rclone이 비정상 종료하면 제한된 백오프로 다시 시작합니다.
+- **트레이에서 바로 보이는 동기화 상태:** 상태별 색·아이콘과 마우스 설명(툴팁)에 유휴,
+  업로드 대기, 동기화 중과 전체 진행률을 표시합니다.
+- **전체 상태 창:** 트레이 아이콘을 두 번 클릭하면 진행 막대·퍼센트, 완료/전체 바이트,
+  속도, 남은 시간, 활성 업로드 파일별 행, 마운트 정보, VFS 캐시 사용량, 오류를 실시간으로
+  보여 주는 창이 열립니다.
+- **가볍고 권한 부담 없음:** 설치 프로그램은 2.19MB이며 관리자 권한 없이 현재 사용자용으로
+  설치됩니다. 기본 설치 위치는 `F:\Apps\RcloneTray`이고, PC에 설치된 .NET 10 Desktop
+  런타임을 사용합니다.
+- **안전한 수명 주기:** rclone을 `KILL_ON_JOB_CLOSE`가 설정된 Windows 작업 개체에 넣어
+  트레이 앱이 비정상 종료해도 자식 프로세스가 함께 끝납니다. 정상 종료는 rclone RC의
+  `core/quit`을 사용합니다.
+
+## 요구 환경
+
+- Windows 10/11 x64
+- 미리 빌드한 앱 실행: [.NET 10 Desktop 런타임](https://dotnet.microsoft.com/download/dotnet/10.0)
+  (소스 빌드에는 .NET 10 SDK와 Windows Desktop 대상 팩)
+- `rclone`(WinGet 패키지 권장)과 [WinFsp](https://winfsp.dev/)
+- `%APPDATA%\rclone\rclone.conf`에 구성된 `gcrypt:` 리모트(예: `gdrive:`를 감싼 crypt)
+- 사용 가능한 `F:` 드라이브와 비어 있는 `X:` 드라이브 문자
+- 설치 프로그램을 다시 빌드할 때만 [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 이상
+
+기본 리모트 이름, 드라이브 문자, 저장 경로는 이 구성에 맞춰져 있습니다. 바꾸려면
+[설정](#설정) 부분을 참고해 `TrayOptions`를 수정하세요.
+
+## 설치
+
+최신판은 [GitHub Releases](https://github.com/ionaryu/rclone-tray/releases/latest)에서
+받을 수 있습니다.
+
+**v1.1.1** 파일:
+
+| 파일 | 주소 |
+|---|---|
+| 설치 프로그램 (2.19MB) | [RcloneTray-Setup-1.1.1-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe) |
+| SHA-256 체크섬 | [RcloneTray-Setup-1.1.1-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe.sha256) |
+
+```text
+9614fac4dec0ee5fd0d04391f2fb2d7ab9de5a10b705804b1615be0499414e2a
+```
+
+- 이 설치 프로그램은 **프레임워크 종속** 방식입니다. 앱 파일 4개(약 0.4MB)만 담고 .NET
+  런타임 DLL은 넣지 않으므로, 이 PC에 .NET 10 Desktop 런타임이 이미 설치돼 있어야 합니다.
+  런타임까지 포함한 이식용 설치본은 소스에서 `-SelfContained`로 만들 수 있습니다.
+- 관리자 권한 없이 현재 사용자용으로 `F:\Apps\RcloneTray`에 설치됩니다. 설치 경로는
+  마법사에서 바꿀 수 있습니다. 시작 메뉴 바로 가기, 선택적 바탕 화면 바로 가기, 제거
+  항목을 만들고, 제거할 때 이 앱이 등록한 `HKCU\...\Run` 값도 지웁니다. `F:\gdrive`의
+  캐시와 로그는 남깁니다.
+- 설치가 끝나도 앱을 자동으로 실행하지 않습니다. 마지막 화면에서 **RcloneTray 실행**을
+  체크하면 설치 관리자가 자식 프로세스로 앱을 시작합니다. v1.1.1은 이 경우에도 WinGet의
+  `Links\rclone.exe` 기호 링크 대신 실제 패키지 실행 파일을 사용합니다.
+- 설치 프로그램은 **코드 서명이 없습니다.** Windows SmartScreen이 “알 수 없는 게시자”
+  경고를 보여 줄 수 있으니, 위 SHA-256을 확인한 뒤 **추가 정보 → 실행**을 선택하세요.
+- 기존 RcloneTray가 실행 중이면 같은 폴더에 덮어쓰기 전에 트레이 메뉴에서 **종료**하세요.
+  설치 프로그램은 단일 인스턴스 뮤텍스로 실행 중인 마운트를 보호합니다.
+
+## 처음 전환할 때
+
+RcloneTray는 **자기가 시작한 rclone 프로세스만** 제어합니다. 진행 중인 업로드를 마친 뒤
+기존 예약 작업 마운트를 정리하세요.
+
+1. 이전 예약 작업(예: `RcloneMountGcrypt`)을 사용하지 않도록 바꿉니다.
+
+   ```powershell
+   Disable-ScheduledTask -TaskName 'RcloneMountGcrypt'
+   ```
+
+2. 그 작업이 띄운 rclone이 `X:`를 아직 점유하고 있다면, 업로드가 끝난 뒤에만 그
+   마운트를 해제하거나 로그아웃·로그인으로 정리합니다.
+
+   ```powershell
+   Get-CimInstance Win32_Process -Filter "Name='rclone.exe'" |
+     Where-Object { $_.CommandLine -match 'mount\s+gcrypt:\s+X:' } |
+     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+   ```
+
+3. 설치 파일을 일반 탐색기에서 실행합니다. **관리자 권한으로 실행하면 안 됩니다.**
+4. 시작 메뉴에서 **RcloneTray**를 실행하면 약 0.75초 뒤 `rclone mount gcrypt: X:`를
+   시작합니다.
+5. 로그인 때마다 자동 실행하려면 트레이 아이콘을 오른쪽 클릭해 **Windows 시작 시 자동
+   실행**을 한 번 선택합니다. `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`에
+   `RcloneTray` 값이 등록됩니다. 앱을 관리자 권한으로 실행하면 `--network-mode` 드라이브가
+   일반 권한 탐색기에 보이지 않으므로, RcloneTray와 Visual Studio 모두 관리자 권한 없이
+   실행하세요.
+
+전환 후 기존 `gdrive_create.ps1`·`grive_update.ps1`처럼 모든 rclone을 멈추거나 예약
+작업을 다시 켜는 스크립트는 사용하지 마세요.
+
+## 트레이 표시와 메뉴
+
+![상태별 트레이 아이콘: 유휴, 동기화 중, 대기, 확인 필요, 재시도, 중지](docs/images/tray-icons.png)
+
+| 트레이 아이콘 | 뜻 |
+|---|---|
+| 초록 원·체크 | 마운트됨, 업로드 대기·진행 없음 |
+| 파란 원·위쪽 화살표·진행 링 | 동기화 중(업로드 중), 링은 현재 묶음의 진행률 |
+| 파란 원·시계 | 업로드 대기 중 (예: rclone `vfs-write-back` 지연 시간) |
+| 주황 원·느낌표 | 마운트 확인 필요(성능 저하 또는 확인 중) |
+| 빨강 원·X | 마운트 사용 불가, 자동 재시도 예약됨 |
+| 회색 원·정사각형 | 중지됨 |
+| 주황 점 세 개 | 시작 또는 중지 중 |
+
+**마우스 올리기.** 트레이 설명에 `RcloneTray · 동기화 중 42% · 2.5 MiB/s`,
+`RcloneTray · 동기화 대기 0% · 3개`, `RcloneTray · 마운트됨 · 업로드 없음`처럼 표시됩니다.
+Windows 알림 아이콘 설명의 63자 제한 안에서 핵심만 보여 줍니다.
+
+**두 번 클릭 / 상태 보기.** 실시간 **RcloneTray 상태** 창이 열립니다.
+
+- 큰 동기화 상태, 퍼센트, 진행 막대
+- 완료/전체 바이트, 합산 속도, 예상 남은 시간
+- 업로드 중·대기 중 파일 수, 동기화 묶음 시작 시각, 최근 완료 시각
+- 활성 업로드 파일마다 이름, 파일별 퍼센트, 전송량, 속도
+- 마운트 상태, rclone PID, 마운트 시각, RC 주소, 다음 재시도
+- VFS 캐시 사용량·파일 수·오류 여부와 캐시·로그 경로
+- 드라이브 열기, 캐시 폴더 열기, 로그 보기 버튼
+
+창은 감시 주기와 같이 3초마다 갱신됩니다. 창을 닫아도 트레이 앱은 계속 실행됩니다.
+
+**오른쪽 클릭 메뉴.**
+
+- 첫 줄에는 `상태: 마운트됨 · 동기화 중 42%`처럼 요약이 나옵니다.
+- **마운트 시작 / 마운트 중지 / 다시 시작** — 수동 제어입니다. 중지는 예약된 자동 재시도를
+  멈춥니다.
+- **상태 보기** — 위의 실시간 상태 창을 엽니다.
+- **X: 드라이브 열기 / 캐시 폴더 열기** — 기본 탐색기로 엽니다.
+- **로그 보기** — rclone 로그와 트레이 로그를 기본 편집기로 엽니다.
+- **Windows 시작 시 자동 실행** — 현재 사용자의 `HKCU` Run 값을 켜거나 끕니다.
+- **종료** — `core/quit`으로 rclone을 종료한 뒤 트레이 앱을 닫습니다.
+
+아이콘을 두 번 클릭하면 이제 드라이브가 아니라 상태 창이 열립니다. 드라이브는 오른쪽
+클릭 메뉴나 상태 창의 **드라이브 열기** 버튼으로 엽니다.
+
+## 동기화 진행률 계산 방식
+
+3초마다 rclone의 읽기 전용 RC API 세 개와 로컬 파일 시스템 확인 한 가지를 사용합니다.
+
+- `vfs/stats` 응답과 `X:\` 루트 접근 가능 여부로 마운트 생존을 판정합니다.
+- `vfs/queue`는 현재 업로드 묶음을 보여 줍니다. 각 항목에는 안정적인 ID, 크기, `uploading`
+  상태가 있고 `vfs-write-back` 때문에 업로드 전 대기 중인 파일도 포함됩니다.
+- `core/stats`는 실제 전송 중인 파일의 현재 바이트, 속도, 오류 누적값을 제공합니다.
+
+진행률은 프로세스 전체의 누적 전송량이 아니라 **현재 업로드 묶음**을 기준으로 계산합니다.
+
+```text
+퍼센트 = floor(100 × (이번 묶음에서 완료된 파일 크기 + 전송 중인 파일의 현재 바이트)
+               ÷ (이번 묶음에 들어온 모든 파일 크기))
+```
+
+- `vfs/queue`에 업로드 중으로 있다가 사라진 파일은 완료된 것으로 계산합니다. 아직 대기
+  중일 때 취소·삭제돼 사라진 파일은 완료로 세지 않고 묶음 전체 크기에서 뺍니다.
+- 큐가 완전히 비기 전에 새로 더티 상태가 된 파일이 들어오면 같은 묶음의 전체 크기에
+  추가됩니다.
+- 실패한 업로드를 재시도하면 그 파일의 부분 전송 바이트가 0부터 다시 시작하므로 퍼센트가
+  내려갈 수 있습니다. 큐 항목이 남아 있는 동안에는 최대 99%로 표시하고, 큐가 비면
+  “업로드 없음”과 마지막 완료 시각으로 바뀝니다.
+- 속도는 현재 업로드 중인 파일의 최근 평균 속도(`speedAvg`, 0이면 `speed`)를 합산한
+  값입니다. 남은 시간은 남은 묶음 바이트를 이 합산 속도로 나눈 예상치라서 전송 중에
+  흔들릴 수 있습니다.
+- `vfs/queue`를 읽지 못하면 퍼센트 없이 개수만 표시하는 방식으로 물러섭니다. `core/stats`를
+  읽지 못하면 마지막으로 본 파일별 바이트를 유지하되 속도·남은 시간은 표시하지 않습니다.
+  두 경우 모두 정상 마운트를 실패로 처리하지 않습니다.
+
+이 표시는 이 마운트된 드라이브가 rclone VFS에 기록한 파일의 업로드 큐를 위한 것이며,
+`rclone sync` 작업 전반을 보여 주는 대시보드는 아닙니다. 트레이 앱은 사용자 파일을 읽거나
+쓰지 않고 동기화 작업을 시작하지도 않습니다. 실제 업로드는 `X:`에 파일을 쓴 결과로 rclone
+VFS가 수행합니다.
+
+## 설정
+
+기본 마운트 명령은 다음과 같습니다.
+
+```text
+mount gcrypt: X:
+  --rc --rc-no-auth --rc-addr 127.0.0.1:5572
+  --cache-dir "F:\gdrive\cache"
+  --vfs-cache-mode full
+  --vfs-cache-max-size 10G
+  --vfs-cache-max-age 5m
+  --dir-cache-time 12h
+  --network-mode
+  --links
+  --config "%APPDATA%\rclone\rclone.conf"
+  --log-file "F:\gdrive\rclone-mount.log"
+  --log-level INFO
+```
+
+리모트 이름·드라이브 문자·RC 주소·캐시 경로·로그 경로·캐시 한도를 바꾸려면
+[`src/RcloneTray/TrayOptions.cs`](src/RcloneTray/TrayOptions.cs)의 초기값을 고친 뒤
+다시 빌드하세요. 리모트는 `gcrypt:`처럼 콜론으로 끝나야 하고, 마운트 지점은 `X:` 형식의
+드라이브 문자여야 합니다. 저장 경로는 전체 경로여야 하며 `C:` 드라이브는 거부합니다.
+`F:`를 데이터 드라이브로 쓰는 구성을 전제로 합니다.
+
+| 항목 | 기본값 |
+|---|---|
+| 리모트 / 마운트 지점 | `gcrypt:` → `X:` |
+| rclone VFS 캐시 | `F:\gdrive\cache` |
+| rclone 임시 폴더 (`TEMP` / `TMP`) | `F:\gdrive\cache\temp` |
+| rclone 로그 | `F:\gdrive\rclone-mount.log` |
+| 트레이 진단 로그 | `F:\gdrive\rclone-tray.log` |
+| rclone 자식 작업 폴더 | `F:\gdrive` |
+| rclone 설정 파일(읽기만 함) | `%APPDATA%\rclone\rclone.conf` |
+
+트레이 로그는 2MiB를 넘으면 다음 시작 때 `.old`로 한 번 돌립니다. 경로나 설정 파일이
+없어도 앱이 죽지 않고 오류 상태로 남아 2·5·15·30·60초 간격으로 다시 시도합니다.
+
+### rclone 실행 파일 찾기
+
+RcloneTray는 앱 옆, `PATH`, 현재 사용자의 WinGet Links 폴더 순서로 `rclone.exe`를
+찾습니다. `%LOCALAPPDATA%\Microsoft\WinGet\Links\rclone.exe` 같은 기호 링크는 실행 전에
+실제 대상인 `WinGet\Packages\Rclone.Rclone_...\rclone.exe` 경로로 바꿉니다. 설치 마법사가
+띄운 자식 프로세스에서 WinGet 링크를 직접 시작하면 Win32 오류 448(“신뢰할 수 없는 탑재
+지점”)이 날 수 있기 때문입니다. 그 문맥에서 링크 해석까지 막히면 WinGet 패키지 폴더에서
+`rclone.exe`를 직접 찾습니다. 실제로 실행한 경로는 트레이 로그의 `rclone 실행 파일:` 줄에
+남습니다.
+
+## 수명 주기와 복구
+
+- **시작:** 앱을 띄운 뒤 약 0.75초 후 rclone을 실행합니다. 명령줄에서 시작한 마운트는
+  `mount/listmounts`에 나오지 않으므로, 설정한 VFS에 대한 `vfs/stats` 응답과 드라이브 루트
+  접근 여부로 준비됐는지 확인합니다.
+- **감시:** 3초마다 확인합니다. VFS 응답이 없거나 드라이브에 접근할 수 없으면 주황 상태로
+  표시하고, 실패가 반복되면 다시 시작합니다. 이 앱이 소유한 CLI 마운트에는
+  `mount/unmount`가 “mount not found”를 돌려주므로 정리에는 `core/quit`을 쓰고, 5초 안에
+  끝나지 않으면 작업 개체를 종료합니다.
+- **비정상 종료:** rclone이 예기치 않게 끝나면 종료 코드를 기록하고 2 → 5 → 15 → 30 → 60초
+  간격으로 다시 시작합니다. 2분 동안 안정되면 간격을 초기화합니다. **마운트 중지**를
+  선택하면 직접 다시 시작할 때까지 자동 재시도를 멈춥니다.
+- **충돌 보호:** rclone은 `KILL_ON_JOB_CLOSE` 작업 개체에 들어갑니다. RcloneTray가 충돌하거나
+  작업 관리자에서 끝나도 Windows가 rclone과 그 자식 프로세스를 함께 종료하고 드라이브를
+  해제합니다.
+- **정상 종료:** `core/quit`으로 rclone에 종료를 요청해 드라이브를 해제합니다. 5초 안에
+  종료되지 않으면 작업 개체를 종료합니다.
+
+## RC API와 보안 범위
+
+rclone을 `--rc-no-auth`와 `127.0.0.1:5572`로 실행합니다. 앱은 루프백이 아닌 RC 주소와
+포트를 거부하지만, 인증 없는 로컬 RC는 같은 PC에서 같은 사용자로 실행되는 다른 프로그램이
+호출할 수 있습니다. 포트 포워딩, 프록시, 방화벽 규칙으로 이 포트를 외부에 노출하지 마세요.
+이 로컬 신뢰 모델이 맞지 않으면 `--rc-no-auth`를 빼고 rclone RC 인증을 클라이언트에
+추가해야 합니다. 앱은 감시용 `vfs/stats`, `vfs/queue`, `core/stats`와 종료용 `core/quit`만
+호출하며, CLI 마운트에서 동작하지 않는 `mount/listmounts`·`mount/unmount`는 쓰지 않습니다.
+
+## 소스 빌드
+
+준비물은 .NET 10 SDK와 Windows Desktop 대상 팩, 설치본을 만들 때만 Inno Setup 6.7 이상입니다.
+
+1. `RcloneTray.sln`을 Visual Studio에서 열고 **Release**를 빌드합니다. 실행할 때는 관리자
+   권한이 아닌 Visual Studio 또는 실행 파일을 사용하세요.
+2. PowerShell에서 경량 설치본을 빌드하려면:
+
+   ```powershell
+   pwsh -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1
+   ```
+
+   프레임워크 종속 win-x64 앱을 `artifacts\publish\win-x64`에 게시하고 Inno Setup을 실행해
+   `dist\` 아래에 설치본과 `.sha256`을 생성합니다.
+3. .NET 10 Desktop 런타임까지 포함한 이식용 설치본이 필요하다면:
+
+   ```powershell
+   pwsh -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -SelfContained
+   ```
+
+   출력 이름은 `dist\RcloneTray-Setup-1.1.1-win-x64-self-contained.exe`이며 크기는 35MB
+   안팎입니다. GitHub 릴리스에는 프레임워크 종속 설치본만 첨부합니다.
+
+NuGet 패키지는 사용하지 않습니다. 대상 프레임워크는 `net10.0-windows`입니다. 내장
+`app.manifest`는 `asInvoker`를 요청하고 올바른 `urn:schemas-microsoft-com:asm.v2`
+`trustInfo` 네임스페이스를 선언합니다. 릴리스 점검에서 `mt.exe -validate_manifest`를
+통과했습니다.
+
+## 릴리스 검증 범위
+
+이 릴리스는 Windows 11 x64와 rclone v1.76.1에서 확인했습니다.
+
+- 게시한 실행 파일에서 추출한 내장 매니페스트가 XML로 읽히고 `mt.exe -validate_manifest`를
+  통과했습니다.
+- 설치본은 현재 사용자용으로 설치·제거되며 버전 1.1.1로 표시되고, 기존
+  `RcloneMountGcrypt` 작업(비활성 상태)과 다른 기존 마운트를 건드리지 않습니다.
+- 설치한 복사본이 `gcrypt:`를 `X:`에 마운트하고 RC 통계에 응답했으며, 강제 종료 뒤 rclone과
+  드라이브가 정리됐습니다.
+- 설치본을 Inno Setup `[Run]` 항목으로 띄운 경우 실제
+  `WinGet\Packages\...\rclone.exe` 경로를 사용해 448 오류 없이 마운트했습니다.
+- **사용자 클라우드가 아닌 격리된 로컬 테스트 리모트**에서 64MiB 파일 업로드를 대기 0% →
+  9 → 18 → 28 → 37 → 46 → 56 → 65 → 74 → 84 → 93% → 완료 후 업로드 없음으로 표시하는
+  것을 확인했습니다. 실제 트레이 컨텍스트에서도 설명과 상태 창이 함께 갱신되고 정상
+  종료됐습니다.
+
+확인하지 않은 범위: 임의의 제3자 rclone 리모트, x64가 아닌 Windows, Windows 10 환경,
+한국어가 아닌 UI, 인증을 켠 RC, rclone이 다르게 보고하는 멀티파트 서버 측 복사 작업의
+업로드 진행률. 진행률은 공개 rclone RC 필드를 사용하므로, 화면이 예상과 다르면 사용 중인
+rclone 버전의 `vfs/queue`·`core/stats` 응답을 확인하세요.
+
+## 프로젝트 구성
+
+```text
+RcloneTray.sln
+src/RcloneTray/
+  Program.cs                    진입점, 관리자 권한 거부, 단일 인스턴스 뮤텍스
+  TrayApplicationContext.cs     트레이 아이콘·툴팁·메뉴, 알림, 상태 창 수명 주기
+  StatusForm.cs                 두 번 클릭으로 여는 실시간 전체 상태 창
+  StatusPresentation.cs         바이트·속도·남은 시간 문구와 툴팁
+  TrayIconRenderer.cs           상태·진행률별 트레이 아이콘 그리기
+  SyncProgressTracker.cs        업로드 묶음별 진행률·속도·남은 시간 추적
+  ServiceStatus.cs              마운트·동기화·VFS 상태 레코드
+  RcloneMountService.cs         시작·중지·재시작, 상태 감시, 동기화 통계, 백오프
+  RcloneRcClient.cs             로컬 RC HTTP 클라이언트
+  RcloneRcModels.cs             RC 요청·응답 모델과 JSON 소스 생성 컨텍스트
+  RcloneCommandBuilder.cs       rclone 인자 구성
+  RcloneLocator.cs              rclone.exe 찾기·WinGet 링크 해석과 패키지 폴백
+  StartupRegistration.cs        HKCU Run 등록
+  NativeMethods.cs              작업 개체·아이콘 P/Invoke
+  SafeJobHandle.cs              작업 개체 핸들 정리
+  TrayOptions.cs                기본값과 설정 검증
+  TrayLog.cs                    F: 진단 로그
+  app.manifest                  asInvoker + 호환성 매니페스트
+  Assets/RcloneTray.ico         앱·설치 프로그램 아이콘
+installer/
+  RcloneTray.iss                Inno Setup 스크립트
+  BEFORE-INSTALL.txt            마법사에 표시하는 설치 전 확인 사항
+scripts/
+  build-installer.ps1           릴리스 게시(기본 프레임워크 종속)·Inno Setup 컴파일·SHA-256
+  generate-icon.py              아이콘 생성 스크립트
+docs/images/                    README용 샘플 이미지
+```

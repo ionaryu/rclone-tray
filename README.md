@@ -1,0 +1,357 @@
+# RcloneTray
+
+English | [한국어](README.ko.md)
+
+[![Latest release](https://img.shields.io/github/v/release/ionaryu/rclone-tray?display_name=tag)](https://github.com/ionaryu/rclone-tray/releases/latest)
+[![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4)](#requirements)
+[![.NET](https://img.shields.io/badge/.NET-10-512BD4)](#requirements)
+
+RcloneTray is a small Windows notification-area app that starts, watches and stops an
+`rclone mount gcrypt: X:` mount. It is built on .NET 10 WinForms with only
+`ApplicationContext` and `NotifyIcon` — no Electron, WebView2 or Tauri, and no NuGet
+packages.
+
+It shows whether a mount is healthy, whether rclone is uploading or queued, and how far
+the current upload batch has progressed. The current interface text is in Korean.
+
+![RcloneTray status window showing a sample upload at 42 percent](docs/images/status-window.png)
+
+*Screenshot uses sample data.*
+
+## Highlights
+
+- **Mount supervision:** starts rclone about 0.75 seconds after the app, checks the VFS
+  and the mounted drive every 3 seconds, and recovers from crashes with bounded backoff.
+- **Live sync state in the tray:** a colour/glyph icon and its hover text show whether the
+  drive is idle, waiting to upload, or uploading, including the overall percentage.
+- **Full status window:** double-click the tray icon to open a live form with a progress
+  bar, transferred/total bytes, speed, ETA, active upload rows, mount details, VFS cache
+  usage and error indicators.
+- **Small and per-user:** the installer is 2.19 MB and needs no administrator rights. It
+  installs into `F:\Apps\RcloneTray` by default and reuses the installed .NET 10 Desktop
+  Runtime.
+- **Safe lifecycle:** rclone runs in a Windows Job Object with `KILL_ON_JOB_CLOSE`, so the
+  child process ends if the tray app exits unexpectedly. Graceful exit uses rclone's
+  `core/quit`.
+
+## Requirements
+
+- Windows 10 or 11, x64
+- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) to run the
+  prebuilt app (.NET 10 SDK and Windows Desktop targeting pack to build it)
+- `rclone` (the WinGet package is recommended) and [WinFsp](https://winfsp.dev/)
+- An rclone config at `%APPDATA%\rclone\rclone.conf` with a `gcrypt:` remote (for example
+  a `gdrive:` → crypt chain)
+- An available `F:` drive and an unused `X:` drive letter
+- [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 or newer only for rebuilding the
+  installer
+
+The default remote name, drive letters and storage paths are tailored for this setup. See
+[Configuration](#configuration) to change them in `TrayOptions`.
+
+## Installation
+
+Download the latest release from
+[GitHub Releases](https://github.com/ionaryu/rclone-tray/releases/latest).
+
+For **v1.1.1**:
+
+| Asset | Link |
+|---|---|
+| Installer (2.19 MB) | [RcloneTray-Setup-1.1.1-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe) |
+| SHA-256 checksum | [RcloneTray-Setup-1.1.1-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.1.1/RcloneTray-Setup-1.1.1-win-x64.exe.sha256) |
+
+```text
+9614fac4dec0ee5fd0d04391f2fb2d7ab9de5a10b705804b1615be0499414e2a
+```
+
+- The installer is **framework-dependent**: it packages four app files (about 0.4 MB) and
+  does not bundle the .NET runtime DLLs. The .NET 10 Desktop Runtime must already be
+  installed. A self-contained build is available from source with `-SelfContained`.
+- It installs for the current user without elevation, at `F:\Apps\RcloneTray` by default.
+  The path can be changed in the wizard. It creates a Start menu shortcut, an optional
+  desktop shortcut, an uninstall entry, and removes the app's `HKCU\...\Run` value on
+  uninstall. It does not delete `F:\gdrive` cache or logs.
+- The installer does **not** start the app automatically. If you check **Launch
+  RcloneTray** on the final wizard page, Windows starts the new process as a child of the
+  installer; v1.1.1 resolves rclone's real WinGet package executable for that case.
+- The installer is **not code-signed**, so Windows SmartScreen may show an unknown
+  publisher warning. Verify the SHA-256 above before choosing **More info → Run anyway**.
+- If an older RcloneTray is running, exit it from the tray menu before installing or
+  upgrading. Setup uses the app's single-instance mutex to avoid replacing a live mount.
+
+## Before the first launch
+
+RcloneTray manages **only the rclone process it starts itself**. Finish any pending upload
+before switching, then retire any old scheduled-task mount:
+
+1. Disable the previous scheduled task, for example `RcloneMountGcrypt`:
+
+   ```powershell
+   Disable-ScheduledTask -TaskName 'RcloneMountGcrypt'
+   ```
+
+2. Make sure that task's rclone mount is no longer holding `X:`. If it is, stop only that
+   mount (only after uploads have finished), or sign out and back in:
+
+   ```powershell
+   Get-CimInstance Win32_Process -Filter "Name='rclone.exe'" |
+     Where-Object { $_.CommandLine -match 'mount\s+gcrypt:\s+X:' } |
+     ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+   ```
+
+3. Run the installer from a normal Explorer window, **not** with **Run as administrator**.
+4. Start **RcloneTray** from the Start menu. It starts `rclone mount gcrypt: X:` after about
+   0.75 seconds.
+5. To start it at sign-in, right-click the tray icon and choose **Windows 시작 시 자동 실행**
+   (Run at Windows startup). RcloneTray and Visual Studio must be run non-elevated so the
+   `--network-mode` drive is visible to a normal Explorer.
+
+RcloneTray refuses to run from an elevated token. Do not use the old `gdrive_create.ps1` /
+`grive_update.ps1` scripts after switching if they stop all rclone processes or re-enable
+the old task.
+
+## Tray indicator and menu
+
+![Tray icon states: idle, syncing, waiting, degraded, retrying, stopped](docs/images/tray-icons.png)
+
+| Tray icon | Meaning |
+|---|---|
+| Green circle with check | Mounted; no uploads queued or in progress |
+| Blue circle with up arrow and progress ring | Syncing / uploading; the ring tracks current batch progress |
+| Blue circle with clock | Upload waiting (for example, within rclone's `vfs-write-back` delay) |
+| Orange circle with exclamation mark | Mount needs attention (degraded or being checked) |
+| Red circle with X | Mount unavailable; an automatic retry is scheduled |
+| Grey circle with square | Stopped |
+| Amber dots | Starting or stopping |
+
+**Mouse hover.** The tray tooltip shows the most useful live summary, for example
+`RcloneTray · 동기화 중 42% · 2.5 MiB/s`, `RcloneTray · 동기화 대기 0% · 3개` or
+`RcloneTray · 마운트됨 · 업로드 없음`. The text stays within the 63-character Windows
+notification-icon tooltip limit.
+
+**Double-click / Show status.** Opens the live **RcloneTray 상태** window. It contains:
+
+- a large sync state, percentage and progress bar;
+- completed/total bytes, aggregate speed and estimated remaining time;
+- counts of actively uploading and waiting files, plus session start and last completion
+  times;
+- one row per active upload with its name, percentage, transferred bytes and current
+  speed;
+- mount state, rclone PID, mount time, RC address, next retry, VFS cache usage and cache
+  errors, plus cache/log paths and buttons to open the drive, cache folder or logs.
+
+The window refreshes with every monitor poll (every 3 seconds). Closing it does **not** exit
+the tray app.
+
+**Context menu.**
+
+- The first line summarises state, e.g. `상태: 마운트됨 · 동기화 중 42%`.
+- **마운트 시작 / 마운트 중지 / 다시 시작** (mount start / stop / restart). Stopping
+  cancels scheduled retries.
+- **상태 보기** (show status) opens the same live window.
+- **X: 드라이브 열기 / 캐시 폴더 열기** (open drive / open cache folder).
+- **로그 보기** opens the rclone and tray logs in the default editor.
+- **Windows 시작 시 자동 실행** toggles the current user's `HKCU` Run entry.
+- **종료** exits rclone through `core/quit` and closes the app.
+
+Double-clicking the icon now opens the status window rather than the drive. Use the context
+menu or the button in the status window to open the drive.
+
+## How sync progress is calculated
+
+The tray polls three lightweight, read-only rclone RC endpoints plus one local filesystem
+check every 3 seconds:
+
+- `vfs/stats` and a check that the `X:\` root is accessible determine mount health;
+- `vfs/queue` lists the current upload batch: each item has a stable ID, size and an
+  `uploading` flag, including queued items waiting for `vfs-write-back`;
+- `core/stats` supplies the live per-file bytes, speed and error counters for active
+  transfers.
+
+Progress is calculated for the **current upload batch**, not as a lifetime counter:
+
+```text
+percent = floor(100 × (sizes of completed files in this batch + live bytes of active files)
+                ÷ (sizes of all files in this batch))
+```
+
+- A file that disappears from `vfs/queue` while it was uploading counts as completed. A
+  file cancelled or removed while still waiting is dropped from the batch instead of being
+  counted as done.
+- New dirty files that arrive before the queue fully drains enlarge the same batch.
+- Retrying a failed upload resets that file's partial byte count, so the percentage can go
+  down. It is capped at 99% while queue items remain; when the queue is empty the UI shows
+  "no uploads" and the last completion time.
+- Speed is the sum of the active uploads' recent average speed (`speedAvg`, falling back to
+  `speed`). ETA is the remaining batch bytes divided by that aggregate speed, so it is an
+  estimate and fluctuates during an upload.
+- If `vfs/queue` is unavailable, the app falls back to count-only state without a
+  percentage. If `core/stats` is unavailable, it keeps the last observed live byte counts
+  without speed or ETA. Neither case marks a healthy mount as failed.
+
+This is an upload-queue indicator for this mounted drive, not a general dashboard for
+`rclone sync` jobs. The tray app never reads or writes user files and never starts a sync
+job; rclone's VFS performs the writeback uploads caused by normal file writes to `X:`.
+
+## Configuration
+
+The default command is:
+
+```text
+mount gcrypt: X:
+  --rc --rc-no-auth --rc-addr 127.0.0.1:5572
+  --cache-dir "F:\gdrive\cache"
+  --vfs-cache-mode full
+  --vfs-cache-max-size 10G
+  --vfs-cache-max-age 5m
+  --dir-cache-time 12h
+  --network-mode
+  --links
+  --config "%APPDATA%\rclone\rclone.conf"
+  --log-file "F:\gdrive\rclone-mount.log"
+  --log-level INFO
+```
+
+Edit the init properties in [`src/RcloneTray/TrayOptions.cs`](src/RcloneTray/TrayOptions.cs)
+to use a different remote, drive letter, RC address, cache path, log path or cache limits,
+then rebuild. The remote name must end in `:` and the mount point must be a drive letter
+such as `X:`. Storage paths must be absolute and must not be on `C:`; `F:` is the intended
+data drive.
+
+| Item | Default |
+|---|---|
+| Remote / mount point | `gcrypt:` → `X:` |
+| rclone VFS cache | `F:\gdrive\cache` |
+| rclone temp directory (`TEMP` / `TMP`) | `F:\gdrive\cache\temp` |
+| rclone log | `F:\gdrive\rclone-mount.log` |
+| Tray diagnostics log | `F:\gdrive\rclone-tray.log` |
+| rclone child working directory | `F:\gdrive` |
+| rclone config (read-only) | `%APPDATA%\rclone\rclone.conf` |
+
+The tray log is rotated once to `.old` on the next start when it exceeds 2 MiB. Missing
+paths or a missing config do not crash the app: it stays in an error state and retries at
+2, 5, 15, 30 and 60 second backoff intervals.
+
+### rclone executable lookup
+
+RcloneTray looks for `rclone.exe` beside the app, then on `PATH`, then in the per-user
+WinGet Links directory. A symbolic link such as
+`%LOCALAPPDATA%\Microsoft\WinGet\Links\rclone.exe` is resolved to its real target under
+`WinGet\Packages\Rclone.Rclone_...\rclone.exe` before starting it. This is required because
+an installer-hosted child process can receive Win32 error 448 ("untrusted mount point") when
+starting through the WinGet link directly. If Windows blocks link resolution in that
+process too, the locator searches the WinGet package directory for `rclone.exe`. The actual
+executable path is logged as `rclone 실행 파일: ...`.
+
+## Lifecycle and recovery
+
+- **Start:** about 0.75 seconds after launch, RcloneTray starts rclone with the arguments
+  above. A mount started from the command line is not listed by `mount/listmounts`; the app
+  verifies `vfs/stats` for the configured VFS and the accessibility of the drive root.
+- **Monitor:** every 3 seconds. Missing VFS responses or an unreachable drive produce an
+  orange state; repeated failures trigger a restart. Cleanup uses `core/quit` for this
+  app-owned CLI mount (not `mount/unmount`, which returns "mount not found" for it), and
+  falls back to terminating the Job Object if needed.
+- **Unexpected exit:** if rclone exits or another program kills it, the app logs the exit
+  code and schedules a restart at 2 → 5 → 15 → 30 → 60 seconds. A mount that stays stable
+  for 2 minutes resets the backoff. Choosing **mount stop** stops the monitor's automatic
+  retries until you start it again.
+- **Crash safety:** rclone is assigned to a Job Object with `KILL_ON_JOB_CLOSE`. If
+  RcloneTray crashes or is ended from Task Manager, Windows also ends rclone and its child
+  processes and releases the drive.
+- **Normal exit:** `core/quit` asks rclone to exit and release the drive; if it has not
+  exited within 5 seconds, the Job Object is terminated.
+
+## RC API and security scope
+
+RcloneTray runs rclone with `--rc-no-auth` on `127.0.0.1:5572`. The code refuses a
+non-loopback RC address, but an unauthenticated loopback RC is reachable by other programs
+running as the same user on this computer. Do not expose this port through port forwarding,
+a proxy or a firewall rule. If that local trust model is not acceptable, remove
+`--rc-no-auth` and add rclone RC authentication to the client before using it. The app only
+calls `vfs/stats`, `vfs/queue`, `core/stats` for telemetry and `core/quit` for shutdown.
+It never adds `mount/listmounts` or `mount/unmount` calls; those do not work for a
+CLI-launched VFS mount.
+
+## Build from source
+
+Prerequisites: .NET 10 SDK with the Windows Desktop targeting pack, and Inno Setup 6.7+
+for the installer.
+
+1. Open `RcloneTray.sln` in Visual Studio, choose **Release**, and build. Run it from a
+   non-elevated Visual Studio or executable.
+2. Or build the lightweight installer from PowerShell:
+
+   ```powershell
+   pwsh -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1
+   ```
+
+   This publishes the framework-dependent win-x64 app to `artifacts\publish\win-x64`, runs
+   Inno Setup and writes the installer plus `.sha256` under `dist\`.
+3. For a portable bundle that includes the .NET 10 Desktop Runtime:
+
+   ```powershell
+   pwsh -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -SelfContained
+   ```
+
+   The output is named `dist\RcloneTray-Setup-1.1.1-win-x64-self-contained.exe` (larger,
+   around 35 MB). Only the framework-dependent installer is attached to the GitHub release.
+
+There are no NuGet packages. The project targets `net10.0-windows`. The embedded
+`app.manifest` requests `asInvoker` and declares a valid `urn:schemas-microsoft-com:asm.v2`
+`trustInfo` namespace; `mt.exe` validation is part of manual release checks.
+
+## Release verification
+
+Tested with rclone v1.76.1 on Windows 11 x64 during this release:
+
+- the published exe's embedded manifest parses and passes `mt.exe -validate_manifest`;
+- the installer installs/uninstalls per-user, appears as version 1.1.1 and leaves the old
+  `RcloneMountGcrypt` task disabled and any existing mount untouched;
+- an installed copy starts, mounts `gcrypt:` on `X:`, returns valid RC stats, and stops
+  cleanly (process and drive disappear);
+- an installed copy launched through an Inno Setup `[Run]` entry uses the real
+  `WinGet\Packages\...\rclone.exe` path and mounts without the 448 error;
+- on an **isolated local test remote** (not the user's cloud), a 64 MiB upload was shown
+  as waiting at 0%, then 9 → 18 → 28 → 37 → 46 → 56 → 65 → 74 → 84 → 93%, and finally
+  no uploads after completion; the live tray context showed the tooltip and status form
+  updating and then cancelled cleanly.
+
+Not verified: arbitrary third-party rclone remotes, non-x64 Windows, Windows 10 machines,
+other UI languages (the UI strings are Korean), authenticated RC, or upload progress for
+multipart server-side copy operations that rclone reports differently. The code uses
+public rclone RC fields; check your rclone version if the queue/state looks unexpected.
+
+## Project layout
+
+```text
+RcloneTray.sln
+src/RcloneTray/
+  Program.cs                    entry point, elevation refusal, single-instance mutex
+  TrayApplicationContext.cs     tray icon, tooltip, menu, notifications, status form lifecycle
+  StatusForm.cs                 live full status window opened by double-click
+  StatusPresentation.cs         byte/speed/ETA text and tray tooltip formatting
+  TrayIconRenderer.cs           runtime-drawn status/progress tray icons
+  SyncProgressTracker.cs        current upload-batch progress, speed and ETA tracker
+  ServiceStatus.cs              mount, sync and VFS status records
+  RcloneMountService.cs         start/stop/restart, health monitoring, sync telemetry, backoff
+  RcloneRcClient.cs             local RC HTTP client
+  RcloneRcModels.cs             RC request/response models and JSON source-generation context
+  RcloneCommandBuilder.cs       rclone argument builder
+  RcloneLocator.cs              resolves rclone.exe (PATH, WinGet links, package fallback)
+  StartupRegistration.cs        HKCU Run registration
+  NativeMethods.cs              Job Object / icon P/Invoke
+  SafeJobHandle.cs              Job Object handle cleanup
+  TrayOptions.cs                defaults and validation
+  TrayLog.cs                    F: diagnostics log
+  app.manifest                  asInvoker + compatibility manifest
+  Assets/RcloneTray.ico         app and installer icon
+installer/
+  RcloneTray.iss                Inno Setup script
+  BEFORE-INSTALL.txt            pre-install checklist shown by the wizard
+scripts/
+  build-installer.ps1           release publish (framework-dependent default), Inno Setup compile, SHA-256
+  generate-icon.py              icon generator
+docs/images/                    README screenshots (sample data)
+```
