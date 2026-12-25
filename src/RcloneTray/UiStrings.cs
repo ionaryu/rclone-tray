@@ -20,6 +20,7 @@ internal abstract class UiStrings
 
     // Startup registration, Win32 job objects, and option validation.
     public abstract string ErrorStartupRegistryOpen { get; }
+    public abstract string ErrorLanguageRegistryOpen { get; }
     public abstract string ErrorStartupExecutableUnknown { get; }
     public abstract string ErrorJobCreate { get; }
     public abstract string ErrorJobConfigureKillOnClose { get; }
@@ -53,6 +54,9 @@ internal abstract class UiStrings
     public abstract string MenuOpenRcloneLog { get; }
     public abstract string MenuOpenTrayLog { get; }
     public abstract string MenuStartWithWindows { get; }
+    public abstract string MenuLanguage { get; }
+    public abstract string MenuLanguageEnglish { get; }
+    public abstract string MenuLanguageKorean { get; }
     public abstract string MenuExit { get; }
     public abstract string ErrorBalloonTitle { get; }
     public abstract string StartupSettingFailedTitle { get; }
@@ -66,6 +70,9 @@ internal abstract class UiStrings
     public abstract string LogTrayOperationError { get; }
     public abstract string LogTrayExitSelected { get; }
     public abstract string LogTrayExitError { get; }
+    public abstract string LogLanguageChanged(string language);
+    public abstract string LogLanguageSaveFailed(string detail);
+    public abstract string LogLanguageSwitchError { get; }
     public abstract string LogTrayIconUpdateFailed(string detail);
     public abstract string LogStartWithWindowsOn { get; }
     public abstract string LogStartWithWindowsOff { get; }
@@ -150,6 +157,7 @@ internal abstract class UiStrings
     public abstract string InfoVfsCachePath { get; }
     public abstract string InfoRcloneLogPath { get; }
     public abstract string InfoTrayLogPath { get; }
+    public abstract string InfoVersion { get; }
     public abstract string ButtonClose { get; }
     public abstract string ButtonViewLogs { get; }
     public abstract string ButtonOpenCacheFolder { get; }
@@ -182,7 +190,6 @@ internal abstract class UiStrings
     public abstract string StatusRetrySummary(int seconds);
     public abstract string StatusRetryDetail(string reason, int seconds);
     public abstract string NoticeMountReady(string mountPoint);
-    public abstract string NoticeMountRecovered { get; }
     public abstract string NoticeRetry(string reason, int seconds);
     public abstract string ReasonProcessStatusUnknown { get; }
     public abstract string ReasonProcessExited(int exitCode);

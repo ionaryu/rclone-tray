@@ -18,6 +18,8 @@ internal sealed class EnglishUiStrings : UiStrings
     public override string LogFatalStartup => "A fatal error occurred while running RcloneTray.";
 
     public override string ErrorStartupRegistryOpen => "Could not open the Windows startup registry key.";
+    public override string ErrorLanguageRegistryOpen =>
+        "Could not open the registry key for the language setting.";
     public override string ErrorStartupExecutableUnknown =>
         "The current executable path could not be determined, so startup registration could not be saved.";
     public override string ErrorJobCreate => "Could not create the Windows job object.";
@@ -60,6 +62,9 @@ internal sealed class EnglishUiStrings : UiStrings
     public override string MenuOpenRcloneLog => "Open rclone log";
     public override string MenuOpenTrayLog => "Open tray log";
     public override string MenuStartWithWindows => "Run at Windows startup";
+    public override string MenuLanguage => "Language";
+    public override string MenuLanguageEnglish => "English";
+    public override string MenuLanguageKorean => "Korean";
     public override string MenuExit => "Exit";
     public override string ErrorBalloonTitle => "RcloneTray error";
     public override string StartupSettingFailedTitle => "Startup setting failed";
@@ -74,6 +79,10 @@ internal sealed class EnglishUiStrings : UiStrings
     public override string LogTrayOperationError => "An error occurred while running a tray menu action.";
     public override string LogTrayExitSelected => "The user chose to exit the tray app.";
     public override string LogTrayExitError => "An error occurred while shutting down the tray app.";
+    public override string LogLanguageChanged(string language) => $"Switched the UI language to {language}.";
+    public override string LogLanguageSaveFailed(string detail) =>
+        "Could not save the language preference: " + detail;
+    public override string LogLanguageSwitchError => "An error occurred while changing the UI language.";
     public override string LogTrayIconUpdateFailed(string detail) => "Could not update the tray icon: " + detail;
     public override string LogStartWithWindowsOn => "Enabled startup at Windows sign-in.";
     public override string LogStartWithWindowsOff => "Disabled startup at Windows sign-in.";
@@ -174,6 +183,7 @@ internal sealed class EnglishUiStrings : UiStrings
     public override string InfoVfsCachePath => "VFS cache: ";
     public override string InfoRcloneLogPath => "rclone log: ";
     public override string InfoTrayLogPath => "tray log: ";
+    public override string InfoVersion => "Version";
     public override string ButtonClose => "Close";
     public override string ButtonViewLogs => "View logs";
     public override string ButtonOpenCacheFolder => "Open cache folder";
@@ -209,7 +219,6 @@ internal sealed class EnglishUiStrings : UiStrings
     public override string StatusRetryDetail(string reason, int seconds) =>
         $"{reason} Retrying automatically in {seconds}s.";
     public override string NoticeMountReady(string mountPoint) => $"The {mountPoint} drive is ready.";
-    public override string NoticeMountRecovered => "The mount is healthy again.";
     public override string NoticeRetry(string reason, int seconds) =>
         $"{reason}{NL}Retrying automatically in {seconds}s.";
     public override string ReasonProcessStatusUnknown => "Could not check the rclone process state.";

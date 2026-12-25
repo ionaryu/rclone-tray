@@ -18,6 +18,7 @@ internal sealed class KoreanUiStrings : UiStrings
     public override string LogFatalStartup => "RcloneTray를 실행하는 중 치명적인 오류가 발생했습니다.";
 
     public override string ErrorStartupRegistryOpen => "Windows 시작 프로그램 레지스트리 키를 열지 못했습니다.";
+    public override string ErrorLanguageRegistryOpen => "언어 설정 레지스트리 키를 열지 못했습니다.";
     public override string ErrorStartupExecutableUnknown =>
         "현재 실행 파일 경로를 확인하지 못해 자동 실행을 등록할 수 없습니다.";
     public override string ErrorJobCreate => "Windows 작업 개체를 만들지 못했습니다.";
@@ -60,6 +61,9 @@ internal sealed class KoreanUiStrings : UiStrings
     public override string MenuOpenRcloneLog => "rclone 로그 열기";
     public override string MenuOpenTrayLog => "트레이 로그 열기";
     public override string MenuStartWithWindows => "Windows 시작 시 자동 실행";
+    public override string MenuLanguage => "언어";
+    public override string MenuLanguageEnglish => "영어";
+    public override string MenuLanguageKorean => "한국어";
     public override string MenuExit => "종료";
     public override string ErrorBalloonTitle => "RcloneTray 오류";
     public override string StartupSettingFailedTitle => "자동 실행 설정 실패";
@@ -74,6 +78,10 @@ internal sealed class KoreanUiStrings : UiStrings
     public override string LogTrayOperationError => "트레이 메뉴 작업 중 오류가 발생했습니다.";
     public override string LogTrayExitSelected => "사용자가 트레이 앱 종료를 선택했습니다.";
     public override string LogTrayExitError => "트레이 앱 종료 처리 중 오류가 발생했습니다.";
+    public override string LogLanguageChanged(string language) => "UI 언어를 바꿨습니다: " + language;
+    public override string LogLanguageSaveFailed(string detail) =>
+        "언어 설정을 저장하지 못했습니다: " + detail;
+    public override string LogLanguageSwitchError => "UI 언어를 바꾸는 중 오류가 발생했습니다.";
     public override string LogTrayIconUpdateFailed(string detail) => "트레이 아이콘을 갱신하지 못했습니다: " + detail;
     public override string LogStartWithWindowsOn => "Windows 시작 시 자동 실행을 켰습니다.";
     public override string LogStartWithWindowsOff => "Windows 시작 시 자동 실행을 껐습니다.";
@@ -171,6 +179,7 @@ internal sealed class KoreanUiStrings : UiStrings
     public override string InfoVfsCachePath => "VFS 캐시: ";
     public override string InfoRcloneLogPath => "rclone 로그: ";
     public override string InfoTrayLogPath => "트레이 로그: ";
+    public override string InfoVersion => "버전";
     public override string ButtonClose => "닫기";
     public override string ButtonViewLogs => "로그 보기";
     public override string ButtonOpenCacheFolder => "캐시 폴더 열기";
@@ -208,7 +217,6 @@ internal sealed class KoreanUiStrings : UiStrings
         $"{reason} {seconds}초 후 자동으로 다시 시도합니다.";
     public override string NoticeMountReady(string mountPoint) =>
         $"{mountPoint} 드라이브가 준비되었습니다.";
-    public override string NoticeMountRecovered => "마운트가 다시 정상 상태가 되었습니다.";
     public override string NoticeRetry(string reason, int seconds) =>
         $"{reason}{NL}{seconds}초 후 자동으로 다시 시도합니다.";
     public override string ReasonProcessStatusUnknown => "rclone 프로세스 상태를 확인하지 못했습니다.";

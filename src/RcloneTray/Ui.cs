@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Win32;
 
 namespace RcloneTray;
 
@@ -9,13 +10,18 @@ internal enum UiLanguage
 }
 
 /// <summary>
-/// Selects one UI language for the lifetime of the process. Korean Windows
-/// display language uses Korean; every other display language uses English.
-/// RCLONETRAY_LANG=en or ko overrides the Windows setting when a manual choice
-/// is useful (the installer's language choice is independent).
+/// Selects the UI language for the lifetime of the process. An explicit choice
+/// saved from the tray menu wins over the Windows display language, and the
+/// per-launch RCLONETRAY_LANG override wins over both (the installer's language
+/// choice is independent).
 /// </summary>
 internal static class Ui
 {
+    private const string SettingsKeyPath = @"Software\RcloneTray";
+    private const string LanguageValueName = "Language";
+    private const string LanguageCodeEnglish = "en";
+    private const string LanguageCodeKorean = "ko";
+
     private static readonly object Gate = new();
     private static UiStrings? _current;
     private static UiLanguage _language;
@@ -48,12 +54,39 @@ internal static class Ui
     {
         lock (Gate)
         {
-            var chosen = language ?? ReadConfiguredLanguage() ?? DetectSystemLanguage();
-            _language = chosen;
-            _current = chosen == UiLanguage.Korean
-                ? new KoreanUiStrings()
-                : new EnglishUiStrings();
+            var chosen = language ?? ReadConfiguredLanguage() ?? ReadSavedLanguage() ?? DetectSystemLanguage();
+            ApplyLanguage(chosen);
         }
+    }
+
+    /// <summary>
+    /// Switches the language of this process. The caller is responsible for
+    /// refreshing already-created UI surfaces and for saving the preference.
+    /// </summary>
+    public static void SetLanguage(UiLanguage language)
+    {
+        lock (Gate)
+        {
+            ApplyLanguage(language);
+        }
+    }
+
+    public static void SaveLanguage(UiLanguage language)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(SettingsKeyPath, writable: true)
+            ?? throw new InvalidOperationException(Ui.Strings.ErrorLanguageRegistryOpen);
+        key.SetValue(
+            LanguageValueName,
+            language == UiLanguage.Korean ? LanguageCodeKorean : LanguageCodeEnglish,
+            RegistryValueKind.String);
+    }
+
+    private static void ApplyLanguage(UiLanguage language)
+    {
+        _language = language;
+        _current = language == UiLanguage.Korean
+            ? new KoreanUiStrings()
+            : new EnglishUiStrings();
     }
 
     internal static UiLanguage DetectSystemLanguage()
@@ -81,12 +114,28 @@ internal static class Ui
 
     private static UiLanguage? ReadConfiguredLanguage()
     {
-        var value = Environment.GetEnvironmentVariable("RCLONETRAY_LANG")?.Trim().ToLowerInvariant();
-        return value switch
+        var value = Environment.GetEnvironmentVariable("RCLONETRAY_LANG");
+        return ParseLanguage(value);
+    }
+
+    private static UiLanguage? ReadSavedLanguage()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(SettingsKeyPath, writable: false);
+            return ParseLanguage(key?.GetValue(LanguageValueName) as string);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static UiLanguage? ParseLanguage(string? value) =>
+        value?.Trim().ToLowerInvariant() switch
         {
             "ko" or "ko-kr" or "korean" => UiLanguage.Korean,
             "en" or "en-us" or "english" => UiLanguage.English,
             _ => null
         };
-    }
 }

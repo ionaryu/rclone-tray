@@ -13,8 +13,10 @@ packages.
 
 It shows whether a mount is healthy, whether rclone is uploading or queued, and how far
 the current upload batch has progressed. The tray menu, hover text, status window,
-notifications, dialogs and diagnostic log sentences follow the Windows display language:
-Korean on Korean Windows, English otherwise. The installer lets you choose English or 한국어.
+notifications, dialogs and diagnostic log sentences start in the Windows display language:
+Korean on Korean Windows, English otherwise, and can be switched between English and
+Korean from the tray **Language** submenu at any time. The installer lets you choose
+English or 한국어.
 
 ![RcloneTray Status window showing a sample upload at 42 percent](docs/images/status-window-en.png)
 
@@ -28,10 +30,12 @@ Korean on Korean Windows, English otherwise. The installer lets you choose Engli
   drive is idle, waiting to upload, or uploading, including the overall percentage.
 - **Full status window:** double-click the tray icon to open a live form with a progress
   bar, transferred/total bytes, speed, ETA, active upload rows, mount details, VFS cache
-  usage and error indicators.
+  usage and error indicators. The current app version appears next to its title and
+  near the top of the tray menu.
 - **English and Korean interface:** every menu item, tooltip, status label, dialog,
-  notification and log sentence is localized. The Windows display language selects the
-  app language at startup; `RCLONETRAY_LANG=en` or `ko` can override it.
+  notification and log sentence is localized. The **Language** tray submenu switches
+  between English and Korean immediately and saves the choice. The first launch follows
+  the Windows display language; `RCLONETRAY_LANG=en` or `ko` overrides that startup choice.
 - **Small and per-user:** the installer is 2.20 MB and needs no administrator rights. It
   installs into `F:\Apps\RcloneTray` by default and reuses the installed .NET 10 Desktop
   Runtime.
@@ -79,8 +83,9 @@ For **v1.2.0**:
   uninstall. It does not delete `F:\gdrive` cache or logs.
 - The setup wizard first offers **English** or **한국어**. That choice changes the wizard
   text, task/run captions and the matching pre-install checklist
-  (`BEFORE-INSTALL-en.txt` or `BEFORE-INSTALL.txt`). The app itself follows the Windows
-  display language, independently of the language chosen for setup.
+  (`BEFORE-INSTALL-en.txt` or `BEFORE-INSTALL.txt`). The app itself starts in the Windows
+  display language and can then be switched from the tray menu, independently of the
+  language chosen for setup.
 - The installer does **not** start the app automatically. If you check **Launch
   RcloneTray** on the final wizard page, Windows starts the new process as a child of the
   installer; RcloneTray resolves rclone's real WinGet package executable for that case.
@@ -248,11 +253,16 @@ paths or a missing config do not crash the app: it stays in an error state and r
 
 ### UI language
 
-At startup RcloneTray reads the current user's Windows display language through
+On its first launch RcloneTray reads the current user's Windows display language through
 `GetUserDefaultUILanguage`. A Korean display language selects Korean; every other display
-language selects English. The choice is fixed for that process; restart RcloneTray after
-changing the Windows display language. Set `RCLONETRAY_LANG=ko` or `RCLONETRAY_LANG=en`
-before launching to override the automatic choice manually. The installer's language
+language selects English. Choosing English or Korean from the tray **Language** submenu
+immediately updates the menu, hover text, status window, notifications, error messages
+and newly written diagnostic log sentences without a restart. An open status window is
+rebuilt in the new language too. The choice is stored in the `Language` value under
+`HKCU\Software\RcloneTray` and persists across launches.
+
+Setting `RCLONETRAY_LANG=ko` or `RCLONETRAY_LANG=en` before launch overrides both the
+saved choice and the Windows display language for that launch. The installer's language
 choice is independent and only affects setup, not the installed app.
 
 The selected language covers every app-facing string: tray menu, hover text, status
@@ -278,7 +288,8 @@ prefix.
   above. A mount started from the command line is not listed by `mount/listmounts`; the app
   verifies `vfs/stats` for the configured VFS and the accessibility of the drive root.
 - **Monitor:** every 3 seconds. Missing VFS responses or an unreachable drive produce an
-  orange state; repeated failures trigger a restart. Cleanup uses `core/quit` for this
+  orange state; repeated failures trigger a restart. A warning that clears on the next
+  check returns to the normal state silently, without a recovery balloon. Cleanup uses `core/quit` for this
   app-owned CLI mount (not `mount/unmount`, which returns "mount not found" for it), and
   falls back to terminating the Job Object if needed.
 - **Unexpected exit:** if rclone exits or another program kills it, the app logs the exit
@@ -323,7 +334,7 @@ for the installer.
    pwsh -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1 -SelfContained
    ```
 
-   The output is named `dist\RcloneTray-Setup-1.2.0-win-x64-self-contained.exe` (larger,
+   The output is named `dist\RcloneTray-Setup-1.3.0-win-x64-self-contained.exe` (larger,
    around 35 MB). Only the framework-dependent installer is attached to the GitHub release.
 
 There are no NuGet packages. The project targets `net10.0-windows`. The embedded
@@ -334,24 +345,31 @@ There are no NuGet packages. The project targets `net10.0-windows`. The embedded
 
 Tested with rclone v1.76.1 on Windows 11 x64 during this release:
 
-- the Windows display language resolved to Korean. The catalog test covered all 153 string
-  properties and 74 formatted methods in both languages, and verified that English output
+- the Windows display language resolved to Korean. The catalog test covered all 158 string
+  properties and 76 formatted methods in both languages, and verified that English output
   contains no Hangul;
+- the status window and tray menu showed `v1.3.0`. A fake rclone and local control server
+  exercised `Starting → Mounted → Degraded → Mounted` and confirmed that no extra recovery
+  notification appeared, while `Degraded` and `Mounted` status text refreshed immediately
+  in English and Korean;
+- in a test tray context, choosing English from **Language** rebuilt the menu, tooltip,
+  status text and open status window in English; choosing Korean switched them back
+  immediately. The selection was stored in `HKCU\Software\RcloneTray\Language` and
+  survived the next initialization;
 - the published exe's embedded manifest parses and passes `mt.exe -validate_manifest`;
-- the installer compiled with both English and Korean choices. Isolated per-user install/
-  uninstall runs using `/LANG=english` and `/LANG=korean` installed all four payload files
-  byte-for-byte and removed their files, shortcut entries and uninstall keys. The running
-  installation on the test machine and its active mount were not modified or stopped;
-- on an **isolated local test remote** (not the user's cloud), separate English and Korean
-  tray runs each wrote 16 MiB. The tooltip and form moved from idle to waiting at 0%, to
-  uploading at 37% and 74%, then back to idle after the file completed. The localized menu,
-  mount-ready notice and icon state were verified, and only the test-owned process exited.
+- the v1.3.0 installer ran silently and installed all four payload files into
+  `F:\Apps\RcloneTray`; every installed file matched the published bytes. The uninstall
+  entry read `RcloneTray 1.3.0`, the startup registration kept the existing executable path,
+  and the installed tray app then mounted `X:` and answered `vfs/stats`.
 
-Not verified: arbitrary third-party rclone remotes, non-x64 Windows, Windows 10 machines,
-an actual non-Korean Windows installation (English output was exercised with
-`RCLONETRAY_LANG=en` plus language-ID unit checks), authenticated RC, or upload progress
-for multipart server-side copy operations that rclone reports differently. The code uses
-public rclone RC fields; check your rclone version if the queue/state looks unexpected.
+The isolated English/Korean install-uninstall checks and the local test-remote upload
+progress runs from v1.2.0 were not repeated for this release. Not verified: arbitrary
+third-party rclone remotes, non-x64 Windows, Windows 10 machines, an actual non-Korean
+Windows installation (English output was exercised with `RCLONETRAY_LANG=en`, the test
+tray context's language switch and language-ID unit checks), authenticated RC, or upload
+progress for multipart server-side copy operations that rclone reports differently. The
+code uses public rclone RC fields; check your rclone version if the queue/state looks
+unexpected.
 
 ## Project layout
 
@@ -375,7 +393,8 @@ src/RcloneTray/
   SafeJobHandle.cs              Job Object handle cleanup
   TrayOptions.cs                defaults and validation
   TrayLog.cs                    F: diagnostics log
-  Ui.cs                         Windows display-language selection and override
+  AppVersion.cs                 executable version string
+  Ui.cs                         UI language selection, persistence and override
   UiStrings.cs                  typed two-language string contract
   EnglishUiStrings.cs           English menu, tooltip, status, notice and log strings
   KoreanUiStrings.cs            Korean menu, tooltip, status, notice and log strings

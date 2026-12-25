@@ -25,6 +25,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private string? _trayIconKey;
 
     private readonly ToolStripMenuItem _statusItem;
+    private readonly ToolStripMenuItem _versionItem;
     private readonly ToolStripMenuItem _startItem;
     private readonly ToolStripMenuItem _stopItem;
     private readonly ToolStripMenuItem _restartItem;
@@ -34,6 +35,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _viewLogsItem;
     private readonly ToolStripMenuItem _openRcloneLogItem;
     private readonly ToolStripMenuItem _openTrayLogItem;
+    private readonly ToolStripMenuItem _languageItem;
+    private readonly ToolStripMenuItem _englishItem;
+    private readonly ToolStripMenuItem _koreanItem;
     private readonly ToolStripMenuItem _startupItem;
     private readonly ToolStripMenuItem _exitItem;
 
@@ -58,6 +62,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _ = _dispatcher.Handle;
 
         _statusItem = new ToolStripMenuItem(StatusPresentation.BuildMenuStatus(_lastStatus)) { Enabled = false };
+        _versionItem = new ToolStripMenuItem("RcloneTray " + AppVersion.Display) { Enabled = false };
         _startItem = new ToolStripMenuItem(text.MenuStartMount);
         _stopItem = new ToolStripMenuItem(text.MenuStopMount);
         _restartItem = new ToolStripMenuItem(text.MenuRestartMount);
@@ -67,6 +72,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _viewLogsItem = new ToolStripMenuItem(text.MenuViewLogs);
         _openRcloneLogItem = new ToolStripMenuItem(text.MenuOpenRcloneLog);
         _openTrayLogItem = new ToolStripMenuItem(text.MenuOpenTrayLog);
+        _languageItem = new ToolStripMenuItem(text.MenuLanguage);
+        _englishItem = new ToolStripMenuItem(text.MenuLanguageEnglish);
+        _koreanItem = new ToolStripMenuItem(text.MenuLanguageKorean);
         _startupItem = new ToolStripMenuItem(text.MenuStartWithWindows)
         {
             CheckOnClick = true,
@@ -79,19 +87,24 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _restartItem.Click += async (_, _) => await RunActionAsync(_service.RestartAsync);
         _showStatusItem.Click += (_, _) => ShowStatusDetails();
         _openDriveItem.Click += (_, _) => OpenDrive();
-        _openCacheItem.Click += (_, _) => OpenPath(_options.CacheDir, isDirectory: true, text.LabelCacheFolder);
-        _openRcloneLogItem.Click += (_, _) => OpenPath(_options.LogFile, isDirectory: false, text.LabelRcloneLog);
-        _openTrayLogItem.Click += (_, _) => OpenPath(_options.AppLogFile, isDirectory: false, text.LabelTrayLog);
+        _openCacheItem.Click += (_, _) => OpenPath(_options.CacheDir, isDirectory: true, T.LabelCacheFolder);
+        _openRcloneLogItem.Click += (_, _) => OpenPath(_options.LogFile, isDirectory: false, T.LabelRcloneLog);
+        _openTrayLogItem.Click += (_, _) => OpenPath(_options.AppLogFile, isDirectory: false, T.LabelTrayLog);
+        _englishItem.Click += async (_, _) => await ChangeLanguageAsync(UiLanguage.English);
+        _koreanItem.Click += async (_, _) => await ChangeLanguageAsync(UiLanguage.Korean);
         _startupItem.Click += OnStartupItemClick;
         _exitItem.Click += async (_, _) => await ExitAsync();
 
         _viewLogsItem.DropDownItems.Add(_openRcloneLogItem);
         _viewLogsItem.DropDownItems.Add(_openTrayLogItem);
+        _languageItem.DropDownItems.Add(_englishItem);
+        _languageItem.DropDownItems.Add(_koreanItem);
 
         _menu = new ContextMenuStrip();
         _menu.Items.AddRange(new ToolStripItem[]
         {
             _statusItem,
+            _versionItem,
             new ToolStripSeparator(),
             _startItem,
             _stopItem,
@@ -102,6 +115,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _openCacheItem,
             _viewLogsItem,
             new ToolStripSeparator(),
+            _languageItem,
             _startupItem,
             new ToolStripSeparator(),
             _exitItem
@@ -159,6 +173,52 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _uiBusy = false;
             if (!_exiting && !_disposed)
                 ApplyStatus(_service.CurrentStatus);
+        }
+    }
+
+    private async Task ChangeLanguageAsync(UiLanguage language)
+    {
+        if (_exiting || _disposed || _uiBusy || Ui.Language == language)
+        {
+            UpdateMenuState();
+            return;
+        }
+
+        _uiBusy = true;
+        UpdateMenuState();
+        try
+        {
+            Ui.SetLanguage(language);
+            try
+            {
+                Ui.SaveLanguage(language);
+            }
+            catch (Exception ex)
+            {
+                _log.Warn(T.LogLanguageSaveFailed(ex.Message));
+            }
+
+            _log.Info(T.LogLanguageChanged(language == UiLanguage.Korean ? T.MenuLanguageKorean : T.MenuLanguageEnglish));
+            await _service.RefreshLocalizedStatusAsync();
+
+            _uiBusy = false;
+            ApplyStatus(_service.CurrentStatus);
+
+            // The status window builds its labels and fonts at construction, so
+            // rebuild it in place under the new language if it is still open.
+            if (_statusForm is { IsDisposed: false, Visible: true } form)
+                ReopenStatusForm(form.Bounds, form.WindowState);
+        }
+        catch (Exception ex)
+        {
+            _log.Error(T.LogLanguageSwitchError, ex);
+            ShowBalloon(T.ErrorBalloonTitle, ex.Message, ToolTipIcon.Error);
+        }
+        finally
+        {
+            _uiBusy = false;
+            if (!_exiting && !_disposed)
+                UpdateMenuState();
         }
     }
 
@@ -303,6 +363,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var phase = _lastStatus.Phase;
         var busy = _uiBusy || _exiting;
         _statusItem.Text = StatusPresentation.BuildMenuStatus(_lastStatus);
+        _versionItem.Text = "RcloneTray " + AppVersion.Display;
         _startItem.Text = phase == MountPhase.Faulted ? T.MenuStartNow : T.MenuStartMount;
         _startItem.Enabled = !busy && phase is (MountPhase.Stopped or MountPhase.Faulted);
         _stopItem.Enabled = !busy && phase is (MountPhase.Starting or MountPhase.Mounted or MountPhase.Degraded or MountPhase.Faulted);
@@ -313,6 +374,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _openRcloneLogItem.Enabled = !_exiting && File.Exists(_options.LogFile);
         _openTrayLogItem.Enabled = !_exiting && File.Exists(_options.AppLogFile);
         _viewLogsItem.Enabled = !_exiting && (_openRcloneLogItem.Enabled || _openTrayLogItem.Enabled);
+        _languageItem.Text = T.MenuLanguage;
+        _englishItem.Text = T.MenuLanguageEnglish;
+        _koreanItem.Text = T.MenuLanguageKorean;
+        _englishItem.Checked = Ui.Language == UiLanguage.English;
+        _koreanItem.Checked = Ui.Language == UiLanguage.Korean;
+        _languageItem.Enabled = !busy;
+        _englishItem.Enabled = !busy;
+        _koreanItem.Enabled = !busy;
         _startupItem.Enabled = !_exiting;
         _exitItem.Enabled = !_exiting;
     }
@@ -391,6 +460,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
+        var form = CreateStatusForm();
+        form.Show();
+        form.Activate();
+    }
+
+    private StatusForm CreateStatusForm()
+    {
         var form = new StatusForm(_options, _lastStatus, OpenDrive, OpenCacheFromForm, OpenLogsFromForm);
         _statusForm = form;
         form.FormClosed += (_, _) =>
@@ -398,8 +474,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (ReferenceEquals(_statusForm, form))
                 _statusForm = null;
         };
+        return form;
+    }
+
+    private void ReopenStatusForm(Rectangle bounds, FormWindowState windowState)
+    {
+        CloseStatusForm();
+        var form = CreateStatusForm();
+        form.StartPosition = FormStartPosition.Manual;
+        form.Bounds = bounds;
         form.Show();
-        form.Activate();
+        if (windowState == FormWindowState.Maximized)
+            form.WindowState = FormWindowState.Maximized;
+        else if (windowState == FormWindowState.Minimized)
+            form.WindowState = FormWindowState.Minimized;
     }
 
     private void OpenCacheFromForm() => OpenPath(_options.CacheDir, isDirectory: true, T.LabelCacheFolder);

@@ -360,10 +360,11 @@ internal sealed class StatusForm : Form
         {
             Dock = DockStyle.Fill,
             AutoSize = true,
-            ColumnCount = 2,
+            ColumnCount = 3,
             RowCount = 1,
             Margin = new Padding(0, 0, 0, 10)
         };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
@@ -375,6 +376,19 @@ internal sealed class StatusForm : Form
             ForeColor = Heading,
             Margin = new Padding(0, 0, 10, 0)
         };
+        var version = new Label
+        {
+            Text = "v" + AppVersion.Display,
+            AutoSize = true,
+            Font = new Font(Font.FontFamily, 8.5F, FontStyle.Bold),
+            ForeColor = Accent,
+            BackColor = Color.FromArgb(228, 239, 252),
+            Padding = new Padding(7, 3, 7, 3),
+            Margin = new Padding(0, 0, 0, 3),
+            Anchor = AnchorStyles.Left | AnchorStyles.Bottom,
+            AccessibleName = T.InfoVersion + " " + AppVersion.Display,
+            AccessibleRole = AccessibleRole.StaticText
+        };
         var target = new Label
         {
             Text = $"{_options.Remote}  →  {_options.MountPoint}",
@@ -384,7 +398,8 @@ internal sealed class StatusForm : Form
             Margin = new Padding(0, 0, 0, 4)
         };
         header.Controls.Add(title, 0, 0);
-        header.Controls.Add(target, 1, 0);
+        header.Controls.Add(version, 1, 0);
+        header.Controls.Add(target, 2, 0);
         return header;
     }
 

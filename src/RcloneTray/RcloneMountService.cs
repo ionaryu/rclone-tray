@@ -42,6 +42,8 @@ internal sealed class RcloneMountService
     private DateTimeOffset? _nextRestartAt;
     private DateTimeOffset _nextFailureNoticeAt;
     private int _restartAttempt;
+    private int _lastRetryDelaySeconds;
+    private Func<UiStrings, string>? _lastRetryReason;
     private int _consecutiveRcFailures;
     private int _consecutiveMountMisses;
     private VfsCacheInfo? _cache;
@@ -135,6 +137,76 @@ internal sealed class RcloneMountService
 
             ResetMountRuntimeState();
             TryLaunchOrScheduleRestartCore();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds the current status text after the UI language changes, without
+    /// touching the tracked process or mount. The next poll would otherwise
+    /// leave the localized summary stale until the state itself changes.
+    /// </summary>
+    public async Task RefreshLocalizedStatusAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_shuttingDown)
+                return;
+
+            switch (_status.Phase)
+            {
+                case MountPhase.Stopped:
+                    PublishStatus(CreateStoppedStatus());
+                    break;
+
+                case MountPhase.Starting:
+                    if (_process is not null)
+                    {
+                        PublishStatus(CreateStatus(
+                            MountPhase.Starting,
+                            T.StatusStartingSummary,
+                            T.StatusStartingDetail));
+                    }
+                    break;
+
+                case MountPhase.Mounted:
+                    if (_mountObserved)
+                        PublishStatus(CreateMountedStatus());
+                    break;
+
+                case MountPhase.Degraded:
+                    if (_consecutiveMountMisses > 0)
+                    {
+                        PublishStatus(CreateStatus(
+                            MountPhase.Degraded,
+                            T.StatusDegradedMountSummary,
+                            T.StatusDegradedMountDetail(_options.MountPoint)));
+                    }
+                    else
+                    {
+                        PublishStatus(CreateStatus(
+                            MountPhase.Degraded,
+                            T.StatusDegradedRcSummary,
+                            T.StatusDegradedRcDetail));
+                    }
+                    break;
+
+                case MountPhase.Faulted:
+                    if (_lastRetryReason is { } retryReason && _nextRestartAt is { } retryAt)
+                    {
+                        var delaySeconds = _lastRetryDelaySeconds;
+                        PublishStatus(new ServiceStatus(
+                            MountPhase.Faulted,
+                            T.StatusRetrySummary(delaySeconds),
+                            T.StatusRetryDetail(retryReason(T), delaySeconds),
+                            NextRetryAt: retryAt));
+                    }
+                    break;
+            }
         }
         finally
         {
@@ -270,7 +342,7 @@ internal sealed class RcloneMountService
         catch (Exception ex)
         {
             _log.Warn(T.LogProcessStateCheckFailed(ex.Message));
-            AbortAndScheduleRestartCore(T.ReasonProcessStatusUnknown);
+            AbortAndScheduleRestartCore(strings => strings.ReasonProcessStatusUnknown);
             return;
         }
 
@@ -280,7 +352,7 @@ internal sealed class RcloneMountService
             _log.Warn(T.LogProcessExited(exitCode));
             CloseOwnedProcess(terminate: false);
             ResetMountRuntimeState();
-            ScheduleRestartCore(T.ReasonProcessExited(exitCode));
+            ScheduleRestartCore(strings => strings.ReasonProcessExited(exitCode));
             return;
         }
 
@@ -306,7 +378,6 @@ internal sealed class RcloneMountService
 
             _consecutiveMountMisses = 0;
             var firstObservation = !_mountObserved;
-            var wasDegraded = _status.Phase == MountPhase.Degraded;
             _mountObserved = true;
             _mountedSince ??= now;
             _mountedStableSince ??= now;
@@ -323,20 +394,13 @@ internal sealed class RcloneMountService
             _cache = cache;
             _syncProgress = await PollSyncProgressAsync(cache, now, cancellationToken).ConfigureAwait(false);
 
+            // Degraded → Mounted is deliberately silent. Both warning causes
+            // (one missed drive check or a few slow RC replies) are transient
+            // by design, so a recovery balloon would appear out of nowhere
+            // long after the user noticed nothing wrong.
+            PublishStatus(CreateMountedStatus());
             if (firstObservation)
-            {
-                PublishStatus(CreateMountedStatus());
                 PublishNotice("RcloneTray", T.NoticeMountReady(_options.MountPoint));
-            }
-            else if (wasDegraded)
-            {
-                PublishStatus(CreateMountedStatus());
-                PublishNotice("RcloneTray", T.NoticeMountRecovered);
-            }
-            else
-            {
-                PublishStatus(CreateMountedStatus());
-            }
 
             if (_restartAttempt != 0 &&
                 _mountedStableSince is { } stableSince &&
@@ -358,13 +422,13 @@ internal sealed class RcloneMountService
             if (!_mountObserved)
             {
                 if (now - _processStartedAt >= StartupTimeout)
-                    AbortAndScheduleRestartCore(T.ReasonMountStartupTimeout);
+                    AbortAndScheduleRestartCore(strings => strings.ReasonMountStartupTimeout);
                 return;
             }
 
             if (_consecutiveRcFailures >= FatalRcFailures)
             {
-                AbortAndScheduleRestartCore(T.ReasonRcUnresponsive);
+                AbortAndScheduleRestartCore(strings => strings.ReasonRcUnresponsive);
             }
             else if (_consecutiveRcFailures >= DegradedRcFailures && _status.Phase != MountPhase.Degraded)
             {
@@ -448,13 +512,13 @@ internal sealed class RcloneMountService
         if (!_mountObserved)
         {
             if (now - _processStartedAt >= StartupTimeout)
-                AbortAndScheduleRestartCore(T.ReasonDriveStartupTimeout);
+                AbortAndScheduleRestartCore(strings => strings.ReasonDriveStartupTimeout);
             return;
         }
 
         if (_consecutiveMountMisses >= MountMissTolerance)
         {
-            AbortAndScheduleRestartCore(T.ReasonMountInaccessible);
+            AbortAndScheduleRestartCore(strings => strings.ReasonMountInaccessible);
             return;
         }
 
@@ -483,7 +547,8 @@ internal sealed class RcloneMountService
             }
 
             ResetMountRuntimeState();
-            ScheduleRestartCore(T.ReasonLaunchFailed(CompactMessage(ex.Message)));
+            var launchError = CompactMessage(ex.Message);
+            ScheduleRestartCore(strings => strings.ReasonLaunchFailed(launchError));
         }
     }
 
@@ -567,15 +632,15 @@ internal sealed class RcloneMountService
         }
     }
 
-    private void AbortAndScheduleRestartCore(string reason)
+    private void AbortAndScheduleRestartCore(Func<UiStrings, string> reason)
     {
-        _log.Warn(T.LogRestartingMount(reason));
+        _log.Warn(T.LogRestartingMount(reason(T)));
         CloseOwnedProcess(terminate: true);
         ResetMountRuntimeState();
         ScheduleRestartCore(reason);
     }
 
-    private void ScheduleRestartCore(string reason)
+    private void ScheduleRestartCore(Func<UiStrings, string> reasonFactory)
     {
         if (_shuttingDown)
             return;
@@ -592,6 +657,9 @@ internal sealed class RcloneMountService
 
         var now = DateTimeOffset.Now;
         var retryAt = now.AddSeconds(delaySeconds);
+        var reason = reasonFactory(T);
+        _lastRetryDelaySeconds = delaySeconds;
+        _lastRetryReason = reasonFactory;
         _nextRestartAt = retryAt;
         PublishStatus(new ServiceStatus(
             MountPhase.Faulted,
