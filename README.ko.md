@@ -59,15 +59,15 @@ Electron, WebView2, Tauri 같은 추가 런타임이나 NuGet 패키지는 쓰�
 최신판은 [GitHub Releases](https://github.com/ionaryu/rclone-tray/releases/latest)에서
 받을 수 있습니다.
 
-**v1.2.0** 파일:
+**v1.3.0** 파일:
 
 | 파일 | 주소 |
 |---|---|
-| 설치 프로그램 (2.20MB) | [RcloneTray-Setup-1.2.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe) |
-| SHA-256 체크섬 | [RcloneTray-Setup-1.2.0-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe.sha256) |
+| 설치 프로그램 (2.20MB) | [RcloneTray-Setup-1.3.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.3.0/RcloneTray-Setup-1.3.0-win-x64.exe) |
+| SHA-256 체크섬 | [RcloneTray-Setup-1.3.0-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.3.0/RcloneTray-Setup-1.3.0-win-x64.exe.sha256) |
 
 ```text
-59e4a69b72399afbb39a4074d94e5c0caa653dd111dd68e3a2fc7cc80cfd2d20
+830e8bdc09dcc47d0159c68ea4af2220d0dd2fec92c1a4532e4fd23c48f14ba7
 ```
 
 - 이 설치 프로그램은 **프레임워크 종속** 방식입니다. 앱 파일 4개(약 0.4MB)만 담고 .NET

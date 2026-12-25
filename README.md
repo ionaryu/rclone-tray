@@ -63,15 +63,15 @@ The default remote name, drive letters and storage paths are tailored for this s
 Download the latest release from
 [GitHub Releases](https://github.com/ionaryu/rclone-tray/releases/latest).
 
-For **v1.2.0**:
+For **v1.3.0**:
 
 | Asset | Link |
 |---|---|
-| Installer (2.20 MB) | [RcloneTray-Setup-1.2.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe) |
-| SHA-256 checksum | [RcloneTray-Setup-1.2.0-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.2.0/RcloneTray-Setup-1.2.0-win-x64.exe.sha256) |
+| Installer (2.20 MB) | [RcloneTray-Setup-1.3.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.3.0/RcloneTray-Setup-1.3.0-win-x64.exe) |
+| SHA-256 checksum | [RcloneTray-Setup-1.3.0-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.3.0/RcloneTray-Setup-1.3.0-win-x64.exe.sha256) |
 
 ```text
-59e4a69b72399afbb39a4074d94e5c0caa653dd111dd68e3a2fc7cc80cfd2d20
+830e8bdc09dcc47d0159c68ea4af2220d0dd2fec92c1a4532e4fd23c48f14ba7
 ```
 
 - The installer is **framework-dependent**: it packages four app files (about 0.4 MB) and
