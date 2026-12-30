@@ -404,3 +404,11 @@ scripts/
   generate-icon.py              icon generator
 docs/images/                    tray icon previews
 ```
+
+## 라이선스
+
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE)
+
+이 프로젝트는 **MIT + NO CLAUDE License (MITNC-1.0)** 로 배포합니다. 전문은 [LICENSE](LICENSE)에 있습니다.
+
+MITNC-1.0은 MIT식 사용·수정·재배포·판매 권한을 모두에게 주되, Anthropic, PBC와 그 계열사·대리인·크롤러·학습·평가 파이프라인 등(Excluded Party)에게는 이 작업물에 대한 어떤 권리도 허용하지 않는 소스 공개(source-available) 라이선스입니다. OSI 오픈 소스 인증 라이선스는 아닙니다.
