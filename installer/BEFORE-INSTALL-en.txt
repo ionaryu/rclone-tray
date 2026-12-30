@@ -1,0 +1,31 @@
+﻿Before installing RcloneTray
+===========================
+
+1. RcloneTray installs for the current user without administrator privileges.
+   The default install folder is %LOCALAPPDATA%\Programs\RcloneTray; you can change it
+   in the wizard.
+
+2. The wizard also asks for the rclone cache folder (default
+   %LOCALAPPDATA%\RcloneTray\cache) and the mount drive letter (default X:).
+   You can change them later from the tray Options... dialog. Any local drive,
+   including C:, can hold the cache folder.
+
+3. The app manages only the rclone process it starts itself. If a previous scheduled
+   task or script is already mounting the chosen drive, stop it and exit its rclone
+   process first.
+
+4. If an upload is currently in progress, it is safer to wait for it to finish
+   before switching. The installer does not change uploads.
+
+5. This installer requires the .NET 10 Desktop Runtime. RcloneTray will not
+   run without it.
+
+6. Logging is off by default. Enable "Write log files" in RcloneTray Options... to
+   write logs under %LOCALAPPDATA%\RcloneTray\logs.
+
+7. RcloneTray does not start automatically when installation finishes. Launch
+   the RcloneTray shortcut in the Start menu as a normal user. You can turn on
+   "Run at Windows startup" from the tray menu.
+
+8. Uninstalling removes the install folder and startup registration. The cache,
+   log files, and saved options are left in place.

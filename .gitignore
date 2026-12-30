@@ -1,0 +1,10 @@
+.vs/
+**/bin/
+**/obj/
+artifacts/
+dist/
+reports/
+Backup/
+UpgradeLog.htm
+*.user
+*.suo
