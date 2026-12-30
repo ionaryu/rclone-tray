@@ -60,11 +60,11 @@ Electron, WebView2, Tauri 같은 추가 런타임이나 NuGet 패키지는 쓰�
 
 | 파일 | 주소 |
 |---|---|
-| 설치 프로그램 (2.20MB) | [RcloneTray-Setup-1.3.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.3.0/RcloneTray-Setup-1.3.0-win-x64.exe) |
+| 설치 프로그램 (2.21MB) | [RcloneTray-Setup-1.3.0-win-x64.exe](https://github.com/ionaryu/rclone-tray/releases/download/v1.3.0/RcloneTray-Setup-1.3.0-win-x64.exe) |
 | SHA-256 체크섬 | [RcloneTray-Setup-1.3.0-win-x64.exe.sha256](https://github.com/ionaryu/rclone-tray/releases/download/v1.3.0/RcloneTray-Setup-1.3.0-win-x64.exe.sha256) |
 
 ```text
-830e8bdc09dcc47d0159c68ea4af2220d0dd2fec92c1a4532e4fd23c48f14ba7
+48840ee7107fa47b359c92bac1038107026619d53248f79229a94c3ebd33ef4e
 ```
 
 - 이 설치 프로그램은 **프레임워크 종속** 방식입니다. 앱 파일 4개(약 0.4MB)만 담고 .NET
